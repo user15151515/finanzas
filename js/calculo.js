@@ -1,7 +1,7 @@
 // Reglas y cuentas. Sin acceso a la red ni a la página.
 
 export const CATEGORIAS = {
-  comer: 'Comer fuera', snacks: 'Cafés y snacks', super: 'Súper', fiesta: 'Fiesta',
+  comer: 'Comer fuera', super: 'Súper y snacks', fiesta: 'Fiesta',
   transporte: 'Transporte', ropa: 'Ropa y compras', ocio: 'Ocio', viaje: 'Viajes',
   salud: 'Salud', digital: 'Apps y web', amigos: 'Bizums', otros: 'Otros',
 };
@@ -20,7 +20,7 @@ const PISTAS = [
   ['fiesta', /FOURVENUES|\bSALA\b|DISCO|CLUB|XCEED|\bDICE\b|COCKTAIL/],
   ['transporte', /COOLTRA|BOLT|FREE ?NOW|CABIFY|UBER|TAXI|\bTFL\b|RATP|\bTMB\b|\bALSA\b|YEGO|BICING|PARKING|GARAGE|PEAJE|TUNEL|REPSOL|CEPSA|GARE /],
   ['super', /SUPERM|\bSUPER\b|CONDIS|BON ?PREU|BON AREA|ALCAMPO|MERCADONA|CARREFOUR|LIDL|ALDI|CONSUM|COVIRAN|MONOPRIX|TESCO|CAPRABO|MARKET|COALIMENT|ESCLAT|\bDIA\b/],
-  ['snacks', /SELECTA|VENDING|ARBITRADE|STARBUCKS|CAFE|KAFE|COFFEE|FORNET|FORN |BAKERY|PANADER|PASTISS|GELAT|IOGURT|YOGURT|GLACE|CHOCOLAT|GROM|CREP/],
+  ['super', /SELECTA|VENDING|ARBITRADE|STARBUCKS|CAFE|KAFE|COFFEE|FORNET|FORN |BAKERY|PANADER|PASTISS|GELAT|IOGURT|YOGURT|GLACE|CHOCOLAT|GROM|CREP/],
   ['salud', /FARMAC|OPTICA|CLINIC|DENTAL|HOSPITAL|FISIO/],
   ['ropa', /ZARA|BERSHKA|PULL ?(AND|&) ?BEAR|STRADIVARIUS|MANGO|H ?& ?M|SHEIN|PRIMARK|VINTED|SINGULARU|BAZAR|ESPORT|DECATHLON|AMAZON|IKEA|SEPHORA|FNAC|^SP |GIFT/],
   ['ocio', /CINE|RENOIR|YELMO|BOWLING|STEAM|PLAYSTATION|NINTENDO|AVENTURA|ATRACC|AQUA|MUSEU|TICKET|GOLF|GYM|FITNESS|PADEL|\bLAND\b|BIG FUN|ENTERTAINMENT/],
@@ -40,7 +40,7 @@ export function categoriaDe(m, aprendidas = {}) {
   if (m.tipo !== 'tarjeta') return null;
   const n = norma(m.concepto);
   const a = aprendidas[n] || aprendidas[sitio(m.concepto)];
-  if (a) return a;
+  if (a) return a === 'snacks' ? 'super' : a;
   return (PISTAS.find(([, re]) => re.test(n)) || ['otros'])[0];
 }
 
