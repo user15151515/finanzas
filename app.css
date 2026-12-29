@@ -177,3 +177,7 @@ a.ico{color:inherit}header>.ico:last-child{margin-right:-10px}
 .renovar{display:flex;justify-content:space-between;gap:12px;width:100%;padding:13px 16px;border-radius:14px;background:var(--soft);margin-bottom:14px;text-align:left}
 .refrescar{width:38px}.refrescar svg{width:20px;height:20px}
 .leyendo .refrescar svg{animation:gira .9s linear infinite}@keyframes gira{to{transform:rotate(1turn)}}
+.ahora:has(+.ultimos){padding-bottom:0}
+.ultimos{max-width:460px;margin:8px auto 64px;font-size:13px;color:var(--mut)}
+.ultimos button{display:flex;justify-content:space-between;gap:16px;width:100%;min-height:34px;align-items:center;text-align:left}
+.ultimos span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ultimos span:last-child{flex:none}

@@ -1,7 +1,7 @@
-import * as db from './db.js?v=2026-12-29.18';
-import { leerArchivo } from './importar.js?v=2026-12-29.18';
-import { VERSION } from './version.js?v=2026-12-29.18';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar } from './calculo.js?v=2026-12-29.18';
+import * as db from './db.js?v=2026-12-29.19';
+import { leerArchivo } from './importar.js?v=2026-12-29.19';
+import { VERSION } from './version.js?v=2026-12-29.19';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar } from './calculo.js?v=2026-12-29.19';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -92,6 +92,7 @@ function vMes() {
     <div class="lineas">${linea('abrir', 'aparte', 'Excepcional', signo(r.aparte), S.abierta === 'aparte', r.movsAparte)}
     <p class="linea2 fuerte"><span>Total</span><span>${signo(r.total)}</span></p>
     ${S.lista || !todo.length ? linea('lista', '', 'Gastos e ingresos', '', S.lista, todo) : balance(todo)}</div></section>
+    ${S.lista || S.mes !== hoy().slice(0, 7) ? '' : `<ul class="ultimos" aria-label="Últimos movimientos">${S.movs.slice(0, 3).map(m => `<li><button data-a="mov" data-v="${m.id}"><span>${esc(nombre(m))}</span><span>${signo(m.importe)}</span></button></li>`).join('')}</ul>`}
     ${S.lista ? '' : `<button class="burbuja" data-a="movimientos" aria-label="Todos los movimientos">${ICO.lista}</button>`}`;
 }
 
