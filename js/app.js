@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.34';
-import { leerArchivo } from './importar.js?v=2026-12-29.34';
-import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.34';
-import { VERSION } from './version.js?v=2026-12-29.34';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, mayores, NO_CUENTA, sitio } from './calculo.js?v=2026-12-29.34';
+import * as db from './db.js?v=2026-12-29.35';
+import { leerArchivo } from './importar.js?v=2026-12-29.35';
+import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.35';
+import { VERSION } from './version.js?v=2026-12-29.35';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, mayores, NO_CUENTA, sitio } from './calculo.js?v=2026-12-29.35';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -711,12 +711,14 @@ document.addEventListener('input', e => {
   mb.disabled = es; mb.textContent = es ? 'es tu media' : `usar mi media, ${mediaMes()} €`;
   clearTimeout(relojCrece); relojCrece = setTimeout(() => intentar(() => guardarAj({ crece: c })), 800);
 });
-// Pulsar Mes o Gastos estando ya ahí lleva al mes actual.
+// Pulsar Mes, Año o Gastos estando ya ahí lleva al mes o al año actual.
 nav.addEventListener('click', e => {
   const v = e.target.hash?.slice(1);
-  if (v !== vistaPrevia || v !== 'mes' && v !== 'gastos') return;
+  if (v !== vistaPrevia || !['mes', 'meses', 'gastos'].includes(v)) return;
   e.preventDefault();
-  S.mes = hoy().slice(0, 7); S.periodo = 'mes'; S.abierta = null; S.lista = false; pintar(); scrollTo({ top: 0 });
+  S.mes = hoy().slice(0, 7); S.ano = hoy().slice(0, 4); S.periodo = 'mes'; S.abierta = null; S.lista = false;
+  if (v === 'meses') Object.assign(S, { ver: 'total', historia: false, grandes: null });
+  pintar(); scrollTo({ top: 0 });
 });
 // La burbuja se aparta al bajar, para no tapar importes, y vuelve al subir.
 let yPrevio = 0;
@@ -728,7 +730,7 @@ addEventListener('scroll', () => {
 // La lista de Mes solo se abre sola al llegar desde Meses.
 addEventListener('hashchange', () => {
   if (location.hash === '#mes' && !S.conservar && !SUELTAS.includes(vistaPrevia)) S.lista = false;
-  if (location.hash === '#meses') Object.assign(S, { ver: 'total', historia: false, grandes: null, muchos: 20, sitio: null });
+  if (location.hash === '#meses') Object.assign(S, { ano: hoy().slice(0, 4), ver: 'total', historia: false, grandes: null, muchos: 20, sitio: null });
   S.conservar = false; S.abierta = null; pintar();
 });
 
