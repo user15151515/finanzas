@@ -14,7 +14,7 @@ export const salir = () => sb.auth.signOut();
 export async function cargar() {
   const movs = [];
   for (let n = 0; ; n += 1000) {
-    const t = ok(await sb.from('movimientos').select('id,fecha,importe,concepto,tipo,clase,categoria,manual,orden,tx_id,nota,banco_id,pago_id,fecha_banco')
+    const t = ok(await sb.from('movimientos').select('id,fecha,importe,concepto,tipo,clase,categoria,manual,orden,tx_id,nota,banco_id,pago_id,fecha_banco,va_con,partes,afinar,revisado')
       .order('fecha', { ascending: false }).order('orden', { ascending: false }).order('id').range(n, n + 999));
     movs.push(...t.map(m => ({ ...m, importe: Number(m.importe) })));
     if (t.length < 1000) break;

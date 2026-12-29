@@ -28,6 +28,8 @@ const PISTAS = [
   ['comer', /RESTAUR|\bREST\b|\bRTE\b|\bBAR\b|TABERNA|BODEGA|VERMUT|PIZZ|BURGER|MCDONALD|KFC|SUSHI|KITCHEN|TAGLIATELLA|DELIVEROO|GLOVO|JUST EAT|UBER ?EATS|TIMESBURG|RIBS|KEBAB|TACO|POKE|FRANKFURT|BISTRO|BRASA|CASA |AREAS |ENTREPA|TOST/],
 ];
 
+export const delAno = (movs, ano, desde) => movs.filter(m => mesDe(m).startsWith(ano) && mesDe(m) >= desde);
+
 export const norma = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toUpperCase().replace(/[^A-Z0-9&]+/g, ' ').trim();
 
@@ -65,24 +67,40 @@ export function limiteDe(aj, mes) {
 
 const suma = l => Math.round(l.reduce((s, m) => s + m.importe * 100, 0)) / 100;
 
+// Lo devuelto va con su compra: mismo mes, misma parte (cotidiano o excepcional) y restando de su categoría.
+// Solo cambia de sitio, nunca de cantidad: la suma de todo sigue siendo la del banco.
+export function efectivos(movs) {
+  const por = new Map(movs.map(m => [m.id, m])), dev = new Map();
+  for (const m of movs) if (m.va_con && por.has(m.va_con)) dev.set(m.va_con, (dev.get(m.va_con) || 0) + Math.round(m.importe * 100));
+  return movs.map(m => {
+    const c = m.va_con && por.get(m.va_con);
+    if (c) return { ...m, mes: c.fecha.slice(0, 7), clase: c.clase, dentro: true };
+    if (!dev.has(m.id) && !m.partes?.length) return m;
+    const partes = m.partes || [], neto = Math.round(-m.importe * 100) - (dev.get(m.id) || 0), resto = neto - partes.reduce((s, p) => s + Math.round(p.importe * 100), 0);
+    return { ...m, trozos: [{ categoria: m.categoria, importe: resto / 100 }, ...partes] };
+  });
+}
+const mesDe = m => m.mes || m.fecha.slice(0, 7);
+const porTrozos = l => l.flatMap(m => (m.dentro ? [] : m.trozos ? m.trozos.filter(t => t.importe).map(t => ({ ...m, categoria: t.categoria, importe: -t.importe, entero: m.importe })) : [m]));
+
 export function agrupar(movs) {
   const dia = movs.filter(m => m.clase === 'dia'), aparte = movs.filter(m => APARTE.has(m.clase));
-  const hormiga = dia.filter(m => (m.tipo === 'tarjeta' || (m.tipo === 'banco' && m.categoria !== 'amigos')) && m.importe < 0 && m.importe > -HORMIGA);
+  const hormiga = porTrozos(dia).filter(m => (m.tipo === 'tarjeta' || (m.tipo === 'banco' && m.categoria !== 'amigos')) && m.importe < 0 && m.importe > -HORMIGA);
   const porCategoria = l => {
     const cats = {};
-    for (const m of l) (cats[m.categoria || 'otros'] ??= []).push(m);
+    for (const m of porTrozos(l)) (cats[m.categoria || 'otros'] ??= []).push(m);
     return Object.entries(cats).map(([id, x]) => ({ id, total: -suma(x) || 0, movs: x })).sort((a, b) => b.total - a.total);
   };
-  const gordos = aparte.filter(m => m.clase === 'fuera' && (m.importe < 0 || m.tipo === 'tarjeta'));
+  const gordos = aparte.filter(m => m.clase === 'fuera' && !m.dentro && (m.importe < 0 || m.tipo === 'tarjeta'));
   return {
     movs, gastado: -suma(dia) || 0, movsAparte: aparte, aparte: suma(aparte), hormiga, totalHormiga: -suma(hormiga) || 0,
-    excepciones: { total: -suma(gordos) || 0, categorias: porCategoria(gordos) },
+    excepciones: { total: -suma(porTrozos(gordos)) || 0, categorias: porCategoria(gordos) },
     categorias: porCategoria(dia),
   };
 }
 
 export function resumen(movs, aj, mes) {
-  const g = agrupar(movs.filter(m => m.fecha.startsWith(mes))), limite = limiteDe(aj, mes);
+  const g = agrupar(movs.filter(m => mesDe(m) === mes)), limite = limiteDe(aj, mes);
   const queda = Math.round((limite - g.gastado) * 100) / 100;
   return { ...g, mes, limite, queda, dia: queda, total: Math.round((queda + g.aparte) * 100) / 100 };
 }
