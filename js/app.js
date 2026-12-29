@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.21';
-import { leerArchivo } from './importar.js?v=2026-12-29.21';
-import { TAREAS, tareas, candidatos, neto, comercio, alrededor, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.21';
-import { VERSION } from './version.js?v=2026-12-29.21';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.21';
+import * as db from './db.js?v=2026-12-29.22';
+import { leerArchivo } from './importar.js?v=2026-12-29.22';
+import { TAREAS, tareas, candidatos, neto, comercio, alrededor, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.22';
+import { VERSION } from './version.js?v=2026-12-29.22';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.22';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -68,7 +68,9 @@ const partes = n => { const [e, d] = eur(Math.abs(n)).split(','); return `${e}<s
 // El concepto que ella escribe manda sobre el nombre del banco.
 const nombre = m => m.nota || bonito(m.concepto);
 const etiqueta = m => (m.tipo === 'interes' ? '' : m.clase === 'prestamo' ? 'préstamo' : APARTE.has(m.clase) ? 'excepcional' : { paga: 'paga', traspaso: 'entre mis cuentas', inversion: 'inversión' }[m.clase] || '');
-const fila = (m, conDia, sinEtiqueta) => `<li><button class="fila ${m.clase === 'dia' ? '' : 'fueras'}" data-a="mov" data-v="${m.id}"><span>${esc(nombre(m))}${conDia === true ? `<em>${fecha(m.fecha, { day: 'numeric', month: 'short' })}</em>` : ''}${m.entero ? `<em>de ${eur(-m.entero)}</em>` : ''}${m.afinar ? '<em>por afinar</em>' : ''}${!sinEtiqueta && etiqueta(m) ? `<em>${etiqueta(m)}</em>` : ''}</span><span class="${conDia ? (m.importe > 0 ? 'entra' : 'sale') : m.clase === 'dia' && m.importe > 0 ? 'mas' : ''}">${conDia ? signo(m.importe) : (m.importe > 0 ? '+' : '') + eur(Math.abs(m.importe))}</span></button></li>`;
+// Lo devuelto se llama solo: basta con poner nombre a la compra.
+const deQue = m => { const c = S.movs.find(x => x.id === m.va_con); return c ? `de ${nombre(c)}` : ''; };
+const fila = (m, conDia, sinEtiqueta) => `<li><button class="fila ${m.clase === 'dia' ? '' : 'fueras'}" data-a="mov" data-v="${m.id}"><span>${esc(nombre(m))}${conDia === true ? `<em>${fecha(m.fecha, { day: 'numeric', month: 'short' })}</em>` : ''}${m.entero ? `<em>de ${eur(-m.entero)}</em>` : ''}${m.afinar ? '<em>por afinar</em>' : ''}${m.va_con ? `<em>${esc(deQue(m))}</em>` : ''}${!sinEtiqueta && etiqueta(m) ? `<em>${etiqueta(m)}</em>` : ''}</span><span class="${conDia ? (m.importe > 0 ? 'entra' : 'sale') : m.clase === 'dia' && m.importe > 0 ? 'mas' : ''}">${conDia ? signo(m.importe) : (m.importe > 0 ? '+' : '') + eur(Math.abs(m.importe))}</span></button></li>`;
 const bonito = s => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s.*(-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : s);
 
 const opciones = (a, ops, sel) => `<div class="opciones">${ops.map(([k, t]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${k === sel}">${t}</button>`).join('')}</div>`;
@@ -313,7 +315,7 @@ function contexto(m) {
   let dia = '';
   return `<h2>Esos días</h2><ul>${todo.map(x => {
     const h = x.fecha === dia ? '' : `<li class="dia">${fecha(dia = x.fecha, { weekday: 'long', day: 'numeric' })}</li>`;
-    return `${h}<li class="${x === m ? 'este' : ''}"><span>${esc(nombre(x))}${x.momento ? `<em>${hora(x)}</em>` : ''}</span><span>${signo(x.importe)}</span></li>`;
+    return `${h}<li class="${x === m ? 'este' : ''}"><span>${esc(nombre(x))}${x.va_con ? `<em>${esc(deQue(x))}</em>` : ''}${x.momento ? `<em>${hora(x)}</em>` : ''}</span><span>${signo(x.importe)}</span></li>`;
   }).join('')}</ul>${otras.length ? `<h2>Otras veces</h2><ul>${otras.map(x => `<li><span>${fecha(x.fecha, { day: 'numeric', month: 'short' })}${x.nota ? `, ${esc(x.nota)}` : x.categoria && x.categoria !== 'amigos' ? `, ${CATEGORIAS[x.categoria]}` : ''}</span><span>${signo(x.importe)}</span></li>`).join('')}</ul>` : ''}
     ${m.tipo === 'tarjeta' ? `<a class="af-google" href="https://www.google.com/search?q=${encodeURIComponent(sitio(m.concepto))}" target="_blank" rel="noopener noreferrer">Buscar en Google</a>` : ''}`;
 }
