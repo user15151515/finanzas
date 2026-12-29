@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.25';
-import { leerArchivo } from './importar.js?v=2026-12-29.25';
-import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.25';
-import { VERSION } from './version.js?v=2026-12-29.25';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.25';
+import * as db from './db.js?v=2026-12-29.26';
+import { leerArchivo } from './importar.js?v=2026-12-29.26';
+import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.26';
+import { VERSION } from './version.js?v=2026-12-29.26';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.26';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -60,7 +60,7 @@ const cabMes = (extra = '') => {
 const modoAfinar = si => `<button class="modo-af" role="switch" aria-checked="${si}" data-a="modo">Modo afinar<i></i></button>`;
 const acciones = () => `${modoAfinar(false)}<button class="ico refrescar" data-a="refrescar" aria-label="Actualizar">${ICO.refrescar}</button><a class="ico" href="#ajustes" aria-label="Ajustes">${ICO.ajustes}</a>`;
 
-const monedas = (llenas, n) => `<div class="monedas" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < llenas ? 'si' : ''}"></i>`).join('')}</div>`;
+const logo = () => '<svg class="logo" viewBox="20 20 67 59" aria-hidden="true"><path fill="currentColor" d="M50.6 77Q43.9 77 38.6 73.5Q33.3 70.1 30.4 64Q27.4 57.9 27.4 50Q27.4 42.1 30.4 36Q33.3 29.9 38.6 26.5Q43.8 23 50.5 23Q55.2 23 59.1 24.8Q63.1 26.7 66.1 29.9Q69.1 33.2 70.6 37.5L61.7 41Q60.7 38.4 59 36.5Q57.3 34.5 55.1 33.4Q53 32.3 50.5 32.3Q46.8 32.3 44 34.6Q41.1 36.9 39.5 40.8Q37.9 44.8 37.9 50Q37.9 55.1 39.5 59.2Q41.2 63.2 44.1 65.4Q47 67.7 50.7 67.7Q53.3 67.7 55.5 66.5Q57.6 65.4 59.2 63.3Q60.8 61.3 61.8 58.6L70.9 62Q69.2 66.4 66.2 69.8Q63.2 73.2 59.3 75.1Q55.3 77 50.6 77ZM21.9 57V51.8H56V57ZM21.9 48.2V43H56V48.2Z"/><circle cx="78.5" cy="28.3" r="6.8" fill="var(--oro)"/></svg>';
 
 // Lo gastado sobre el límite. Al pasarse, la barra desaparece y queda solo la cifra.
 const barraLimite = r => (r.queda < 0 ? '' : `<div class="limite"><span class="tira"><i style="width:${Math.max(0, r.gastado) / r.limite * 100}%"></i></span><p><span>${eur(r.gastado)} gastados</span><span>de ${eur(r.limite, 0)}</span></p></div>`);
@@ -244,11 +244,11 @@ function pintarFuturo(c) {
 }
 
 function vEntrada() {
-  return `<div class="entrada">${monedas(15, 20)}<h1>Finanzas</h1><form id="entrar"><label class="campo">Correo<input id="correo" type="email" autocomplete="username" required></label>
+  return `<div class="entrada">${logo()}<h1>Finanzas</h1><form id="entrar"><label class="campo">Correo<input id="correo" type="email" autocomplete="username" required></label>
     <label class="campo">Contraseña<input id="clave" type="password" autocomplete="current-password" minlength="8" required></label>
     <button class="boton">Entrar</button></form></div>`;
 }
-const vVacio = () => `<header><h1>Finanzas</h1></header><div class="vacio">${monedas(20, 20)}<p>Sube tu extracto de Trade Republic</p><button class="boton" data-a="subir">Elegir PDF o CSV</button></div>`;
+const vVacio = () => `<header><h1>Finanzas</h1></header><div class="vacio">${logo()}<p>Sube tu extracto de Trade Republic</p><button class="boton" data-a="subir">Elegir PDF o CSV</button></div>`;
 
 const diasPermiso = () => Math.floor((new Date(S.auto.hasta) - Date.now()) / 86400000);
 const tocaRenovar = () => S.auto?.conectado && diasPermiso() < 7;

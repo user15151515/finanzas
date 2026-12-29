@@ -23,8 +23,7 @@ header .mes{display:flex;align-items:center;margin:0 auto 0 -12px}
 .boton{background:var(--ink);color:var(--bg);border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;text-align:center}
 .boton.claro{background:var(--soft);color:var(--ink)}
 
-.monedas{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:210px}
-.monedas i{aspect-ratio:1;border-radius:50%;background:var(--soft)}.monedas i.si{background:var(--oro)}
+.logo{width:112px;height:auto;display:block}
 .dia{font-size:14px;color:var(--mut);padding:14px 0 2px}
 .fila{display:flex;width:100%;justify-content:space-between;align-items:baseline;gap:14px;min-height:42px;padding:9px 0;border-bottom:1px solid var(--line)}
 .fila span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
