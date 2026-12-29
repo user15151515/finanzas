@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.28';
-import { leerArchivo } from './importar.js?v=2026-12-29.28';
-import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.28';
-import { VERSION } from './version.js?v=2026-12-29.28';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.28';
+import * as db from './db.js?v=2026-12-29.29';
+import { leerArchivo } from './importar.js?v=2026-12-29.29';
+import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.29';
+import { VERSION } from './version.js?v=2026-12-29.29';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.29';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -268,6 +268,7 @@ function vAjustes() {
     ${S.auto?.conectado ? '' : `<button class="boton ancho" data-a="subir">Subir extracto</button><p class="mut centro">último movimiento, ${fecha(ult, { day: 'numeric', month: 'long' })}</p>`}
     <label class="linea"><span>Límite al mes</span><span><input id="a-limite" type="number" inputmode="decimal" min="1" step="any" value="${limiteDe(S.aj, hoy().slice(0, 7))}"> €</span></label>
     <label class="linea"><span>Paga</span><span><input id="a-paga" type="number" inputmode="decimal" min="0" step="any" value="${S.aj.paga}"> €</span></label>
+    <button class="linea solo-movil" data-a="modo"><span>Modo afinar</span><span class="mut">${S.movs.filter(m => m.fecha.startsWith(hoy().slice(0, 7)) && !conTic(m)).length || 'nada'} por revisar este mes</span></button>
     <button class="linea" data-a="banco"><span>Banco</span><span class="mut" id="e-banco">${textoBanco()}</span></button>
     <button class="linea" data-a="iphone"><span>iPhone</span><span class="mut" id="e-iphone">copiar clave</span></button>
     ${S.auto?.conectado ? '<button class="linea" data-a="subir">Subir extracto</button>' : ''}
@@ -275,7 +276,7 @@ function vAjustes() {
 }
 
 /* Modo afinar, en el ordenador: todos los movimientos a un lado y el elegido al otro */
-S.af = { id: null, busca: '', q: '', abierto: false };
+S.af = { id: null, lista: false, busca: '', q: '', abierto: false };
 const TECLAS = '1234567890';
 const conTic = m => (m.revisado || []).includes('ok');
 const catsAfinar = () => Object.entries(CATEGORIAS);
@@ -298,8 +299,8 @@ function vAfinar() {
   const af = S.af, t = tareas(S.movs, primerMes(), S.aj.categorias);
   af.t = t;
   if (!afActual()) af.id = (S.movs.find(m => !conTic(m)) || S.movs[0]).id;
-  return `<header><h1>Movimientos</h1>${modoAfinar(true)}</header>
-    <div class="afinar"><section class="af-izq"><input id="af-busca" type="search" placeholder="Nombre o importe" aria-label="Buscar movimiento" autocomplete="off" value="${esc(af.busca)}"><ul id="af-lista">${filasAfinar()}</ul></section>
+  return `<header><h1>${af.lista ? 'Movimientos' : 'Afinar'}</h1><button class="ico solo-movil" data-a="af-lista" aria-label="${af.lista ? 'Volver al movimiento' : 'Ver la lista'}" aria-pressed="${af.lista}">${ICO.lista}</button><button class="ico solo-movil" data-a="modo" aria-label="Cerrar">${ICO.cerrar}</button>${modoAfinar(true)}</header>
+    <div class="afinar ${af.lista ? 'ver-lista' : ''}"><section class="af-izq"><input id="af-busca" type="search" placeholder="Nombre o importe" aria-label="Buscar movimiento" autocomplete="off" value="${esc(af.busca)}"><ul id="af-lista">${filasAfinar()}</ul></section>
     <section class="af-der">${fichaAfinar(afActual(), t)}</section></div>`;
 }
 function fichaAfinar(m, t) {
@@ -308,7 +309,7 @@ function fichaAfinar(m, t) {
   const otras = otrasVeces(m, S.movs).slice(0, 5);
   return `<div class="af-cab"><h2>${esc(nombre(m))}</h2><b>${signo(m.importe)}</b></div>
     <p class="mut">${fecha(m.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${[hora(m), nombre(m) !== bonito(m.concepto) && esc(bonito(m.concepto)), comercio(m)].filter(Boolean).map(x => `, ${x}`).join('')}</p>${m.mensaje ? `<p>«${esc(m.mensaje)}»</p>` : ''}
-    ${m.tipo === 'interes' || m.va_con ? '' : `<input id="af-nota" data-id="${m.id}" maxlength="80" autocomplete="off" placeholder="¿Qué fue?" aria-label="Qué fue" value="${esc(m.nota || apodo(m))}">
+    ${m.tipo === 'interes' || m.va_con ? '' : `<input id="af-nota" data-id="${m.id}" enterkeyhint="done" maxlength="80" autocomplete="off" placeholder="¿Qué fue?" aria-label="Qué fue" value="${esc(m.nota || apodo(m))}">
     ${m.tipo === 'tarjeta' ? `<label class="af-siempre"><input id="af-siempre" type="checkbox" ${!m.nota && (apodo(m) || (m.categoria || 'otros') === 'otros') ? 'checked' : ''}>Llamar así siempre a ${esc(bonito(m.concepto))}</label>` : ''}`}
     ${sale ? (detectado || S.af.abierto ? repartoAfinar(m, t) : '<button class="af-mas" data-a="af-abrir">Me devolvieron una parte</button>') : ''}
     ${entra ? vieneDe(m) : ''}
@@ -321,12 +322,12 @@ function fichaAfinar(m, t) {
 // Un bizum recibido: de qué compra es. Se une desde aquí igual que desde la compra.
 function vieneDe(m) {
   const l = comprasDe(m, S.movs, S.af.t.seguros).slice(0, 6);
-  return l.length ? `<div class="af-rep"><p>¿De qué te lo devolvían?</p><ul>${l.map(x => `<li><label><input type="checkbox" data-compra="${x.id}" ${m.va_con === x.id ? 'checked' : ''}><span>${esc(nombre(x))}${S.af.t.seguros.get(m.id) === x.id && !m.va_con ? '<em>encaja justo</em>' : ''}</span><span class="mut">${fecha(x.fecha, { day: 'numeric', month: 'short' })}</span><b>${eur(-x.importe)}</b></label></li>`).join('')}</ul></div>` : '';
+  return l.length ? `<div class="af-rep"><p>¿De qué te lo devolvían?</p><ul>${l.map(x => `<li><label><input type="checkbox" data-compra="${x.id}" ${m.va_con === x.id ? 'checked' : ''}><span>${esc(nombre(x))}${S.af.t.seguros.get(m.id) === x.id && !m.va_con ? '<em>encaja</em>' : ''}</span><span class="mut">${fecha(x.fecha, { day: 'numeric', month: 'short' })}</span><b>${eur(-x.importe)}</b></label></li>`).join('')}</ul></div>` : '';
 }
 function repartoAfinar(m, t) {
   const cs = candidatos(m, S.movs), ids = new Set(cs.map(x => x.m.id)), extra = buscarBizum(S.af.q, m, S.movs).filter(x => !ids.has(x.id)).map(x => ({ m: x }));
   const mio = neto(m, S.movs), partes = m.partes || [];
-  const una = ({ m: x }) => `<li><label><input type="checkbox" data-biz="${x.id}" ${x.va_con === m.id ? 'checked' : ''}><span>${esc(nombre(x))}${t.seguros.get(x.id) === m.id && !x.va_con ? '<em>encaja justo</em>' : ''}</span><span class="mut">${fecha(x.fecha, { day: 'numeric', month: 'short' })}</span><b>${eur(x.importe)}</b></label></li>`;
+  const una = ({ m: x }) => `<li><label><input type="checkbox" data-biz="${x.id}" ${x.va_con === m.id ? 'checked' : ''}><span>${esc(nombre(x))}${t.seguros.get(x.id) === m.id && !x.va_con ? '<em>encaja</em>' : ''}</span><span class="mut">${fecha(x.fecha, { day: 'numeric', month: 'short' })}</span><b>${eur(x.importe)}</b></label></li>`;
   return `<div class="af-rep"><p>¿Qué te devolvieron?</p><ul>${[...cs, ...extra].map(una).join('')}</ul>
     <input id="af-q" type="search" placeholder="Buscar otro bizum" aria-label="Buscar otro bizum" autocomplete="off" value="${esc(S.af.q)}">
     <p class="af-mio"><span>Tuyo</span><b>${eur(mio)}</b></p>${mio < 0 ? '<p class="menos">Te han devuelto más de lo que costó</p>' : ''}
@@ -348,8 +349,9 @@ async function afNota(campo = $('#af-nota')) {
 }
 async function afIr(id) {
   await afNota();
-  Object.assign(S.af, { id, q: '', abierto: false });
+  Object.assign(S.af, { id, q: '', abierto: false, lista: false });
   pintar();
+  if (!nav.hidden && innerWidth < 860) return scrollTo(0, 0);
   app.querySelector('.af-fila[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
 }
 const afVecino = d => { const l = afLista(), i = l.findIndex(m => m.id === S.af.id); return l[i + d]?.id; };
@@ -603,8 +605,9 @@ const ACC = {
     if (new Date(S.auto.hasta) < new Date()) return avisar('Hay que renovar el permiso del banco');
     avisar(S.auto.fallo || (n ? cuantos(n) : 'Nada nuevo'));
   },
-  modo: () => { location.hash = location.hash === '#afinar' ? S.volver || 'mes' : 'afinar'; },
+  modo: () => { S.af.lista = false; location.hash = location.hash === '#afinar' ? S.volver || 'mes' : 'afinar'; },
   'af-ir': afIr,
+  'af-lista': async () => { await afNota(); S.af.lista = !S.af.lista; pintar(); S.af.lista ? app.querySelector('.af-fila[aria-current=true]')?.scrollIntoView({ block: 'center' }) : scrollTo(0, 0); },
   'af-listo': afListo,
   'af-sintic': async () => { const m = afActual(); await afCambiar(m, { revisado: m.revisado.filter(x => x !== 'ok') }); pintar(); },
   'af-abrir': () => { S.af.abierto = true; pintar(); },
