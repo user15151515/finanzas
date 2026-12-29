@@ -119,8 +119,8 @@ export function separarNuevos(hay, llega) {
   const desde = llega.reduce((a, m) => (m.fecha < a ? m.fecha : a), '9999');
   for (const d of [0, -1, 1]) {
     const idx = new Map();
-    for (const e of libres) if (!d || e.fecha >= desde) {
-      const k = clave(e.fecha, e);
+    for (const e of libres) if (!d || (e.fecha_banco || e.fecha) >= desde) {
+      const k = clave(e.fecha_banco || e.fecha, e);
       idx.has(k) ? idx.get(k).push(e) : idx.set(k, [e]);
     }
     resto = resto.filter(m => {
@@ -217,22 +217,23 @@ export function juntar(movs, { lineas, pagos, leido }, aj, hoy) {
 
   const quedan = [...lineas].sort((a, b) => a.fecha.localeCompare(b.fecha)).filter(l => {
     const m = cerca(v.filter(x => !x.banco_id && !x.pago_id), l.fecha, l.importe, [0, 0]) || cerca(v.filter(x => !x.banco_id && x.pago_id), l.fecha, l.importe, [-4, 1]);
-    if (m) cambiar(m, { banco_id: l.id, ...(m.fecha !== l.fecha ? { fecha: l.fecha } : {}) });
+    if (m) cambiar(m, { banco_id: l.id, ...(m.fecha !== l.fecha ? { fecha_banco: l.fecha } : {}) });
     return !m;
   });
 
+  // El banco apunta el día del cargo, a veces posterior. Manda el día en que se pagó con el iPhone.
   for (const p of pagos) {
     const importe = importeIphone(p.importe);
     if (!importe) continue;
     const concepto = p.comercio.trim() || SIN_NOMBRE;
     const sin = cerca(v.filter(x => x.tipo === 'banco' && !x.pago_id), p.fecha, importe, [-1, 4]);
-    if (sin) { cambiar(sin, { pago_id: p.id, ...tienda(concepto), ...(sin.categoria === 'otros' ? { categoria: catTienda(concepto) } : {}) }); continue; }
+    if (sin) { cambiar(sin, { pago_id: p.id, ...(sin.fecha !== p.fecha ? { fecha: p.fecha, fecha_banco: sin.fecha } : {}), ...tienda(concepto), ...(sin.categoria === 'otros' ? { categoria: catTienda(concepto) } : {}) }); continue; }
     const ya = cerca(v.filter(x => x.tipo === 'tarjeta' && !x.pago_id), p.fecha, importe, [0, 1]);
     if (ya) { cambiar(ya, { pago_id: p.id }); continue; }
     const l = cerca(quedan, p.fecha, importe, [-1, 4]);
     if (l) quedan.splice(quedan.indexOf(l), 1);
     else if (p.fecha < mover(hoy, -5)) continue;
-    crear({ fecha: l?.fecha || p.fecha, importe, ...tienda(concepto), clase: 'dia', categoria: catTienda(concepto), pago_id: p.id, banco_id: l?.id ?? null });
+    crear({ fecha: p.fecha, fecha_banco: l && l.fecha !== p.fecha ? l.fecha : null, importe, ...tienda(concepto), clase: 'dia', categoria: catTienda(concepto), pago_id: p.id, banco_id: l?.id ?? null });
   }
 
   // Interés: el ingreso del día 1 más parecido a lo esperado, uno por mes.
