@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.33';
-import { leerArchivo } from './importar.js?v=2026-12-29.33';
-import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.33';
-import { VERSION } from './version.js?v=2026-12-29.33';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, mayores, NO_CUENTA, sitio } from './calculo.js?v=2026-12-29.33';
+import * as db from './db.js?v=2026-12-29.34';
+import { leerArchivo } from './importar.js?v=2026-12-29.34';
+import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.34';
+import { VERSION } from './version.js?v=2026-12-29.34';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, mayores, NO_CUENTA, sitio } from './calculo.js?v=2026-12-29.34';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -213,15 +213,15 @@ function vHastaHoy() {
 }
 const delDia = f => S.movs.filter(m => m.fecha === f && m.clase !== 'traspaso' && m.clase !== 'inversion').sort((a, b) => Math.abs(b.importe) - Math.abs(a.importe));
 function resumenLinea() {
-  const { l, t } = S.linea, ano = hoy().slice(0, 4);
-  const interes = S.movs.filter(m => m.clase === 'interes' && m.fecha.startsWith(ano)).reduce((s, m) => s + m.importe, 0);
+  const { l, t } = S.linea;
+  const interes = S.movs.filter(m => m.clase === 'interes' && m.fecha >= l[0].fecha).reduce((s, m) => s + m.importe, 0);
   return `<ul class="suave momentos">${momentos(l).map(x => `<li><button class="fila" data-a="momento" data-v="${x.i}"><span>${esc([...new Set(delDia(x.fecha).filter(m => m.importe * x.cambio > 0).slice(0, 2).map(nombre))].join(' y '))}<em>${fecha(x.fecha, { day: 'numeric', month: 'short' })}</em></span><span class="${x.cambio > 0 ? 'entra' : 'sale'}">${signo(x.cambio, 0)}</span></button></li>`).join('')}</ul>
-    <p class="linea2"><span>Tendencia</span><span>${signo(t.mes, 0)} al mes</span></p><p class="linea2"><span>Intereses en ${ano}</span><span>${signo(interes, 0)}</span></p>`;
+    <p class="linea2"><span>Tendencia</span><span>${signo(t.mes, 0)} al mes</span></p><p class="linea2"><span>Intereses</span><span>${signo(interes, 0)}</span></p>`;
 }
 function marcarDia(i, tocado = false) {
-  const { l, X, Y } = S.linea, p = l[i], ano = p.fecha.slice(0, 4), ini = l.findLast(x => x.fecha < ano + '-01-01') || l[0], c = p.valor - ini.valor;
+  const { l, X, Y } = S.linea, p = l[i], c = p.valor - l[0].valor;
   $('#p-total').innerHTML = `${eur(p.valor, 0)}<small>${i === l.length - 1 ? 'hoy' : fecha(p.fecha, { day: 'numeric', month: 'short', year: 'numeric' })}</small>`;
-  $('#p-solo').textContent = `${signo(c, 0)} desde que empezó ${ano}`;
+  $('#p-solo').textContent = `${signo(c, 0)} desde ${fecha(l[0].fecha, { month: 'long', year: 'numeric' })}`;
   const h = tocado ? `<div class="undia"><b>${fecha(p.fecha, { weekday: 'long', day: 'numeric', month: 'long' })}</b><button class="ico" data-a="linea-hoy" aria-label="Cerrar">${ICO.cerrar}</button></div><ul class="suave">${delDia(p.fecha).map(m => fila(m, 'suave')).join('') || '<li class="mut">Sin movimientos</li>'}</ul>` : resumenLinea();
   if ($('#debajo').dataset.v !== String(tocado && i)) { $('#debajo').innerHTML = h; $('#debajo').dataset.v = tocado && i; }
   Object.assign($('#punto').style, { left: X(i) + '%', top: Y(p.valor) + '%' });
