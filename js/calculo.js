@@ -11,7 +11,9 @@ export const HORMIGA = 5;
 export const GRANDE = 100;
 
 // Cuenta todo salvo lo que se marque. Esto es lo que queda aparte del día a día.
-export const APARTE = new Set(['fuera', 'regalo', 'prestamo', 'interes']);
+// Los préstamos no cuentan ni al entrar ni al devolverlos: ese dinero no es suyo.
+export const APARTE = new Set(['fuera', 'regalo', 'interes']);
+export const NO_CUENTA = new Set(['traspaso', 'inversion', 'prestamo']);
 const RESERVA = /AIRBNB|BOOKING|EDREAMS|VUELING|RYANAIR|EASYJET|IBERIA|HOTEL|HOSTEL|RENFE|OUIGO|TRAINLINE/;
 export const sugerida = m => m.clase === 'dia' && !m.manual && (Math.abs(m.importe) >= GRANDE || (m.tipo === 'tarjeta' && RESERVA.test(norma(m.concepto))));
 
@@ -84,6 +86,17 @@ export function efectivos(movs) {
 const mesDe = m => m.mes || m.fecha.slice(0, 7);
 const porTrozos = l => l.flatMap(m => (m.dentro ? [] : m.trozos ? m.trozos.filter(t => t.importe).map(t => ({ ...m, categoria: t.categoria, importe: -t.importe, entero: m.importe })) : [m]));
 
+// Lo que costó o entró de verdad, de mayor a menor. La paga y los intereses van juntos en una línea.
+export function mayores(movs, signo) {
+  const juntos = {}, l = [];
+  for (const m of porTrozos(movs.filter(x => !NO_CUENTA.has(x.clase)).map(m => (m.trozos ? { ...m, trozos: [{ categoria: m.categoria, importe: m.trozos.reduce((s, t) => s + Math.round(t.importe * 100), 0) / 100 }] } : m)))) {
+    if (m.importe * signo <= 0) continue;
+    if (m.clase === 'paga' || m.clase === 'interes') (juntos[m.clase] ??= []).push(m); else l.push(m);
+  }
+  for (const [id, x] of Object.entries(juntos)) l.push(x.length === 1 ? x[0] : { id: '_' + id, junto: id, movs: x, importe: suma(x) });
+  return l.sort((a, b) => Math.abs(b.importe) - Math.abs(a.importe));
+}
+
 export function agrupar(movs) {
   const dia = movs.filter(m => m.clase === 'dia'), aparte = movs.filter(m => APARTE.has(m.clase));
   const hormiga = porTrozos(dia).filter(m => (m.tipo === 'tarjeta' || (m.tipo === 'banco' && m.categoria !== 'amigos')) && m.importe < 0 && m.importe > -HORMIGA);
@@ -102,8 +115,12 @@ export function agrupar(movs) {
 
 export function resumen(movs, aj, mes) {
   const g = agrupar(movs.filter(m => mesDe(m) === mes)), limite = limiteDe(aj, mes);
-  const queda = Math.round((limite - g.gastado) * 100) / 100;
-  return { ...g, mes, limite, queda, dia: queda, total: Math.round((queda + g.aparte) * 100) / 100 };
+  const queda = Math.round((limite - g.gastado) * 100) / 100, d = new Date();
+  // El total usa la paga que llegó de verdad. Este mes, si aún no ha llegado, se da por hecha.
+  const paga = suma(g.movs.filter(m => m.clase === 'paga'));
+  const entrada = paga || (mes === `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` ? limite : 0);
+  const dia = Math.round((entrada - g.gastado) * 100) / 100;
+  return { ...g, mes, limite, queda, paga, ajuste: Math.round((entrada - limite) * 100) / 100, dia, total: Math.round((dia + g.aparte) * 100) / 100 };
 }
 
 export function mesesEntre(a, b) {

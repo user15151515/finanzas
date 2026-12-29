@@ -214,3 +214,5 @@ a.ico{color:inherit}header>.ico:last-child{margin-right:-10px}
 @media(max-width:859px){.afinar .af-izq,.afinar.ver-lista .af-der{display:none}.afinar.ver-lista .af-izq{display:block}
   .af-pie{bottom:calc(env(safe-area-inset-bottom) + 57px)}.af-pie .boton{flex:1}.af-cats kbd{display:none}.af-cab{font-size:25px}#af-q{font-size:16px}
   #af-izq,.af-izq #af-busca{position:sticky;top:0;z-index:2}.af-fila{min-height:44px}.ico[aria-pressed=true]{background:var(--soft);border-radius:12px}}
+.grandes{max-width:640px;margin-top:26px}.grandes .balance{border-top:0;padding:8px 0 0}.grandes .balance i{margin-bottom:8px}.grandes .suave{margin-bottom:18px}
+.meses button>span:first-child{white-space:nowrap}
