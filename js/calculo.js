@@ -33,6 +33,8 @@ export const norma = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 
 export function categoriaDe(m, aprendidas = {}) {
   if (m.tipo === 'transferencia') return 'amigos';
+  // Sin nombre: lo que entra suele ser un bizum; lo que sale queda en Otros.
+  if (m.tipo === 'banco') return m.importe > 0 ? 'amigos' : 'otros';
   if (m.tipo !== 'tarjeta') return null;
   const n = norma(m.concepto);
   if (aprendidas[n]) return aprendidas[n];
@@ -65,7 +67,7 @@ const suma = l => Math.round(l.reduce((s, m) => s + m.importe * 100, 0)) / 100;
 
 export function agrupar(movs) {
   const dia = movs.filter(m => m.clase === 'dia'), aparte = movs.filter(m => APARTE.has(m.clase));
-  const hormiga = dia.filter(m => m.tipo === 'tarjeta' && m.importe < 0 && m.importe > -HORMIGA);
+  const hormiga = dia.filter(m => (m.tipo === 'tarjeta' || (m.tipo === 'banco' && m.categoria !== 'amigos')) && m.importe < 0 && m.importe > -HORMIGA);
   const porCategoria = l => {
     const cats = {};
     for (const m of l) (cats[m.categoria || 'otros'] ??= []).push(m);
@@ -106,7 +108,7 @@ export function crecer({ capital, mensual, interes, anos, neto }) {
 
 // Empareja lo que llega con lo que ya hay, para no duplicar entre extractos, sean PDF o CSV.
 export function separarNuevos(hay, llega) {
-  const libres = new Set(hay), nuevos = [], enlazar = [];
+  const libres = new Set(hay), nuevos = [], enlazar = [], nombrar = [];
   const clave = (f, m) => `${f}|${Math.round(m.importe * 100)}`;
   const porTx = new Map(hay.filter(m => m.tx_id).map(m => [m.tx_id, m]));
   let resto = [];
@@ -115,7 +117,6 @@ export function separarNuevos(hay, llega) {
     if (e) libres.delete(e); else resto.push(m);
   }
   const desde = llega.reduce((a, m) => (m.fecha < a ? m.fecha : a), '9999');
-  const mover = (f, d) => { const x = new Date(f + 'T12:00Z'); x.setUTCDate(x.getUTCDate() + d); return x.toISOString().slice(0, 10); };
   for (const d of [0, -1, 1]) {
     const idx = new Map();
     for (const e of libres) if (!d || e.fecha >= desde) {
@@ -129,11 +130,12 @@ export function separarNuevos(hay, llega) {
       const [e] = lista.splice(n, 1);
       libres.delete(e);
       if (m.tx_id && !e.tx_id) enlazar.push({ id: e.id, tx_id: m.tx_id });
+      if (e.tipo === 'banco') nombrar.push({ e, m });
       return false;
     });
   }
   nuevos.push(...resto);
-  return { nuevos, enlazar };
+  return { nuevos, enlazar, nombrar };
 }
 
 // Dinero propio día a día. Mover dinero entre cuentas propias no cuenta: "base" es lo que ya tenía.
@@ -179,4 +181,79 @@ export function tendencia(l) {
 export function momentos(l) {
   const c = l.slice(1).map((p, j) => ({ i: j + 1, fecha: p.fecha, cambio: p.valor - l[j].valor })).sort((a, b) => b.cambio - a.cambio);
   return [...c.slice(0, 3).filter(x => x.cambio > 0), ...c.slice(-2).filter(x => x.cambio < 0)].sort((a, b) => a.i - b.i);
+}
+
+const mover = (f, d) => { const x = new Date(f + 'T12:00Z'); x.setUTCDate(x.getUTCDate() + d); return x.toISOString().slice(0, 10); };
+const cent = m => Math.round(m.importe * 100);
+
+// "12,50 €", "€12.50" o "1.234,56 €". Otra moneda no sirve: el banco cobrará otra cantidad.
+export function importeIphone(t) {
+  if (/[$£¥]|[A-Z]{3}/.test(t.replace(/EUR/g, ''))) return null;
+  const n = t.replace(/[^\d.,]/g, '').replace(/[.,](?=.*[.,])/g, '').replace(',', '.');
+  return +n > 0 ? -Number(n) : null;
+}
+
+// Los intereses entran el día 1 y se parecen a lo que da el saldo del mes anterior. Así no se confunden con un bizum.
+function interesEsperado(movs, f) {
+  const ini = mover(f, -1).slice(0, 8) + '01';
+  let saldo = 0, area = 0;
+  const dias = {};
+  for (const m of movs) if (m.fecha < ini) saldo += m.importe; else if (m.fecha < f) dias[m.fecha] = (dias[m.fecha] || 0) + m.importe;
+  for (let d = ini; d < f; d = mover(d, 1)) area += saldo += dias[d] || 0;
+  return area / 365 * 0.021;
+}
+
+const SIN_NOMBRE = 'Sin nombre';
+// Junta lo del banco (día e importe) con lo del iPhone (tienda e importe) y con lo que ya hay.
+export function juntar(movs, { lineas, pagos, leido }, aj, hoy) {
+  const v = movs.map(m => ({ ...m })), nuevos = [], cambios = new Map();
+  const cambiar = (m, c) => { Object.assign(m, c); if (m.id) cambios.set(m.id, { ...cambios.get(m.id), ...c }); };
+  const crear = m => { v.push(m); nuevos.push(m); return m; };
+  const tienda = c => ({ concepto: c, tipo: 'tarjeta' });
+  const catTienda = c => categoriaDe(tienda(c), aj.categorias);
+  // El cargo puede llegar al banco hasta cuatro días después de pagar.
+  const cerca = (l, desde, importe, f) => l.filter(m => cent(m) === cent({ importe }) && m.fecha >= mover(desde, f[0]) && m.fecha <= mover(desde, f[1])).sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
+  const pagas = new Set(movs.filter(m => m.clase === 'paga').map(m => m.fecha.slice(0, 7)));
+
+  const quedan = [...lineas].sort((a, b) => a.fecha.localeCompare(b.fecha)).filter(l => {
+    const m = cerca(v.filter(x => !x.banco_id && !x.pago_id), l.fecha, l.importe, [0, 0]) || cerca(v.filter(x => !x.banco_id && x.pago_id), l.fecha, l.importe, [-4, 1]);
+    if (m) cambiar(m, { banco_id: l.id, ...(m.fecha !== l.fecha ? { fecha: l.fecha } : {}) });
+    return !m;
+  });
+
+  for (const p of pagos) {
+    const importe = importeIphone(p.importe);
+    if (!importe) continue;
+    const concepto = p.comercio.trim() || SIN_NOMBRE;
+    const sin = cerca(v.filter(x => x.tipo === 'banco' && !x.pago_id), p.fecha, importe, [-1, 4]);
+    if (sin) { cambiar(sin, { pago_id: p.id, ...tienda(concepto), ...(sin.categoria === 'otros' ? { categoria: catTienda(concepto) } : {}) }); continue; }
+    const ya = cerca(v.filter(x => x.tipo === 'tarjeta' && !x.pago_id), p.fecha, importe, [0, 1]);
+    if (ya) { cambiar(ya, { pago_id: p.id }); continue; }
+    const l = cerca(quedan, p.fecha, importe, [-1, 4]);
+    if (l) quedan.splice(quedan.indexOf(l), 1);
+    else if (p.fecha < mover(hoy, -5)) continue;
+    crear({ fecha: l?.fecha || p.fecha, importe, ...tienda(concepto), clase: 'dia', categoria: catTienda(concepto), pago_id: p.id, banco_id: l?.id ?? null });
+  }
+
+  // Interés: el ingreso del día 1 más parecido a lo esperado, uno por mes.
+  for (const f of new Set(quedan.map(l => l.fecha).filter(f => f.endsWith('-01')))) {
+    if (v.some(m => m.clase === 'interes' && m.fecha === f)) continue;
+    const e = interesEsperado([...v, ...quedan], f), lejos = l => Math.abs(Math.log(l.importe / e));
+    const l = quedan.filter(x => x.fecha === f && x.importe % 1 && x.importe > 0 && e > 0 && lejos(x) < Math.log(1.6)).sort((a, b) => lejos(a) - lejos(b))[0];
+    if (!l) continue;
+    quedan.splice(quedan.indexOf(l), 1);
+    crear({ fecha: f, importe: l.importe, concepto: 'Intereses', tipo: 'interes', clase: 'interes', categoria: null, banco_id: l.id, pago_id: null });
+  }
+
+  for (const l of quedan) {
+    const m = { fecha: l.fecha, importe: l.importe, concepto: l.nombre || SIN_NOMBRE, tipo: 'banco', banco_id: l.id, pago_id: null };
+    m.clase = claseDe(m, aj, pagas);
+    if (m.clase === 'paga') { m.tipo = 'transferencia'; m.concepto = l.nombre || movs.find(x => x.clase === 'paga')?.concepto || 'Paga'; }
+    m.categoria = categoriaDe(m, aj.categorias);
+    crear(m);
+  }
+
+  // Un pago del iPhone que el banco no confirma en cinco días no llegó a cobrarse.
+  const sobran = leido ? movs.filter(m => m.pago_id && !v.find(x => x.id === m.id).banco_id && !m.nota && !m.manual && m.tx_id == null && m.fecha < mover(leido.slice(0, 10), -5)).map(m => m.id) : [];
+  return { nuevos: nuevos.sort((a, b) => a.fecha.localeCompare(b.fecha)), cambios: [...cambios].filter(([id]) => !sobran.includes(id)).map(([id, datos]) => ({ id, datos })), sobran };
 }

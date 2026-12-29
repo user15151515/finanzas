@@ -1,7 +1,7 @@
-import * as db from './db.js?v=2026-12-29.15';
-import { leerArchivo } from './importar.js?v=2026-12-29.15';
-import { VERSION } from './version.js?v=2026-12-29.15';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos } from './calculo.js?v=2026-12-29.15';
+import * as db from './db.js?v=2026-12-29.16';
+import { leerArchivo } from './importar.js?v=2026-12-29.16';
+import { VERSION } from './version.js?v=2026-12-29.16';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar } from './calculo.js?v=2026-12-29.16';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -36,6 +36,7 @@ async function intentar(f) {
   }
 }
 async function recargar() {
+  S.sesion = true;
   const d = await db.cargar();
   S.movs = d.movs; S.aj = { ...DEFECTO, ...d.ajustes };
   pintar();
@@ -81,12 +82,12 @@ function vMes() {
   const todo = porTamano(r.movs.filter(x => x.clase !== 'traspaso' && x.clase !== 'inversion'));
   const linea = (a, v, t, n, abierta, movs) => `<button class="linea2" data-a="${a}" data-v="${v}" aria-expanded="${abierta}"><span>${t}</span><span>${n}${ICO.der}</span></button>
     ${abierta ? `<ul class="suave">${porTamano(movs).map(m => fila(m, true, v === 'aparte')).join('') || '<li class="mut">Nada este mes</li>'}</ul>` : ''}`;
-  return `${cabMes()}<section class="ahora">
+  return `${cabMes()}${tocaRenovar() ? `<button class="renovar" data-a="banco"><span>${diasPermiso() < 0 ? 'El banco ya no se lee' : 'El permiso del banco caduca pronto'}</span><b>Renovar</b></button>` : ''}<section class="ahora">
     <p class="cab"><span>Cotidiano</span><span>${eur(r.gastado, 0).replace(' €', '')} de ${eur(r.limite, 0)}</span></p>
     <p class="cifra ${r.queda < 0 ? 'menos' : ''}">${r.queda < 0 ? '−' : ''}${partes(r.queda)}</p>
     ${r.queda < 0 ? '' : `<span class="tira"><i style="width:${Math.min(1, Math.max(0, r.gastado) / r.limite) * 100}%"></i></span>`}
     ${p ? `<div class="pregunta"><div><button data-a="mov" data-v="${p.id}"><b>${esc(nombre(p))}</b><span>${signo(p.importe)}, ${fecha(p.fecha, { day: 'numeric', month: 'short' })}</span></button>${pend.length > 1 ? `<span class="mut">1 de ${pend.length}</span>` : ''}</div>
-      <p>¿Es excepcional?</p><div class="dos"><button class="boton claro" data-a="excepcion" data-v="no" data-id="${p.id}">No, cotidiano</button><button class="boton" data-a="excepcion" data-v="si" data-id="${p.id}">Sí</button></div></div>` : ''}
+      <p>¿Es excepcional?</p><div class="dos"><button class="boton claro" data-a="excepcion" data-v="no" data-id="${p.id}">No, cotidiano</button><button class="boton" data-a="excepcion" data-v="si" data-id="${p.id}">Sí</button></div>${p.tipo === 'banco' ? `<button class="propio" data-a="excepcion" data-v="traspaso" data-id="${p.id}">Es entre mis cuentas</button>` : ''}</div>` : ''}
     <div class="lineas">${linea('abrir', 'aparte', 'Excepcional', signo(r.aparte), S.abierta === 'aparte', r.movsAparte)}
     <p class="linea2 fuerte"><span>Total</span><span>${signo(r.total)}</span></p>
     ${S.lista || !todo.length ? linea('lista', '', 'Gastos e ingresos', '', S.lista, todo) : balance(todo)}</div></section>
@@ -238,19 +239,27 @@ function vEntrada() {
 }
 const vVacio = () => `<header><h1>Finanzas</h1></header><div class="vacio">${monedas(20, 20)}<p>Sube tu extracto de Trade Republic</p><button class="boton" data-a="subir">Elegir PDF o CSV</button></div>`;
 
-const textoBanco = () => (!S.auto ? '…' : !S.auto.listo ? 'faltan las claves' : !S.auto.conectado ? 'conectar' : new Date(S.auto.hasta) < new Date() ? 'renovar' : `${S.auto.banco} movimientos, leer`);
-async function mirarAuto() {
-  S.auto = await db.banco('estado').catch(() => null);
-  if (location.hash === '#ajustes' && S.auto) pintar();
+const diasPermiso = () => Math.floor((new Date(S.auto.hasta) - Date.now()) / 86400000);
+const tocaRenovar = () => S.auto?.conectado && diasPermiso() < 7;
+function textoBanco() {
+  const a = S.auto;
+  if (!a) return '…';
+  if (!a.listo) return 'faltan las claves';
+  if (!a.conectado) return 'conectar';
+  if (tocaRenovar()) return 'renovar';
+  if (!a.leido) return 'leer';
+  const d = new Date(a.leido), f = d.toLocaleDateString('sv-SE');
+  return `${f === hoy() ? 'hoy' : fecha(f, { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
 }
 function vAjustes() {
   const ult = S.movs[0]?.fecha;
   return `<header><h1>Ajustes</h1><button class="ico" data-a="volver" aria-label="Cerrar">${ICO.cerrar}</button></header><div class="ajustes">
-    <button class="boton ancho" data-a="subir">Subir extracto</button><p class="mut centro">último movimiento, ${fecha(ult, { day: 'numeric', month: 'long' })}</p>
+    ${S.auto?.conectado ? '' : `<button class="boton ancho" data-a="subir">Subir extracto</button><p class="mut centro">último movimiento, ${fecha(ult, { day: 'numeric', month: 'long' })}</p>`}
     <label class="linea"><span>Límite al mes</span><span><input id="a-limite" type="number" inputmode="decimal" min="1" step="any" value="${limiteDe(S.aj, hoy().slice(0, 7))}"> €</span></label>
     <label class="linea"><span>Paga</span><span><input id="a-paga" type="number" inputmode="decimal" min="0" step="any" value="${S.aj.paga}"> €</span></label>
     <button class="linea" data-a="banco"><span>Banco</span><span class="mut" id="e-banco">${textoBanco()}</span></button>
-    <button class="linea" data-a="iphone"><span>iPhone</span><span class="mut" id="e-iphone">${S.auto?.iphone ? `${S.auto.iphone} pagos recibidos` : S.clave ? 'copiar clave' : 'preparar'}</span></button>
+    <button class="linea" data-a="iphone"><span>iPhone</span><span class="mut" id="e-iphone">copiar clave</span></button>
+    ${S.auto?.conectado ? '<button class="linea" data-a="subir">Subir extracto</button>' : ''}
     <button class="linea" data-a="salir">Cerrar sesión</button><p class="mut centro">versión ${VERSION}</p></div>`;
 }
 
@@ -263,7 +272,6 @@ function pintar() {
   app.innerHTML = S.movs.length ? VISTAS[v]() : vVacio();
   nav.querySelectorAll('a').forEach(a => (a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   if ($('#linea')) marcarDia(S.linea.l.length - 1);
-  if (v === 'ajustes' && v !== vistaPrevia) mirarAuto();
   if (v !== vistaPrevia) { scrollTo(0, 0); if (!SUELTAS.includes(v)) S.volver = v; }
   if (v === 'movimientos' && S.irA) { document.getElementById(S.irA)?.scrollIntoView(); S.irA = null; }
   if (v === 'movimientos' && S.irMov) { const id = S.irMov; S.irMov = null; irAlMov(id); }
@@ -294,10 +302,10 @@ function hojaMov(id) {
   if (!m) return;
   hoja.dataset.mov = id;
   const ops = [['dia', 'Cotidiano'], ['fuera', 'Excepcional']];
-  if (m.tipo === 'transferencia') ops.push(['prestamo', 'Préstamo'], ['traspaso', 'Entre mis cuentas']);
+  if (m.tipo === 'transferencia' || m.tipo === 'banco') ops.push(['prestamo', 'Préstamo'], ['traspaso', 'Entre mis cuentas']);
   if (m.importe === S.aj.paga) ops.push(['paga', 'Paga']);
   abrirHoja(ficha(m) + (m.tipo === 'interes' || m.tipo === 'inversion' ? '' : chips('clase', ops, m.clase !== 'prestamo' && APARTE.has(m.clase) ? 'fuera' : m.clase)) +
-    (m.tipo === 'tarjeta' ? chips('cat', Object.entries(CATEGORIAS).filter(([k]) => k !== 'amigos'), m.categoria) : '') +
+    (m.tipo === 'tarjeta' || m.tipo === 'banco' ? chips('cat', Object.entries(CATEGORIAS).filter(([k]) => k !== 'amigos' || m.tipo === 'banco'), m.categoria) : '') +
     `<button class="boton claro ancho todo" data-a="ver-mov" data-v="${m.id}">Ver qué hice esos días</button>`);
 }
 
@@ -317,15 +325,53 @@ async function importar(f) {
   const { filas, titular } = await leerArchivo(f);
   if (!filas.length) throw new Error('No hay movimientos en ese archivo');
   if (titular && !S.aj.titular) await guardarAj({ titular });
-  const { nuevos, enlazar } = separarNuevos(S.movs, filas);
+  await S.leyendo;
+  const { nuevos, enlazar, nombrar } = separarNuevos(S.movs, filas);
   const pagas = new Set(S.movs.filter(m => m.clase === 'paga').map(m => m.fecha.slice(0, 7)));
   const base = S.movs.reduce((n, m) => Math.max(n, m.orden), 0);
   await db.insertar(nuevos.map((m, i) => ({ ...m, orden: base + i + 1, clase: claseDe(m, S.aj, pagas), categoria: categoriaDe(m, S.aj.categorias) })));
   await db.enlazar(enlazar);
+  // El extracto pone nombre a lo que el banco mandó sin él. Lo que ella ya clasificó se respeta.
+  for (const { e, m } of nombrar) await db.cambiar([e.id], { concepto: m.concepto, tipo: m.tipo, ...(e.manual ? {} : { clase: claseDe(m, S.aj, pagas) }), ...(e.categoria === 'otros' || m.tipo !== 'tarjeta' || e.categoria === 'amigos' ? { categoria: categoriaDe(m, S.aj.categorias) } : {}) });
   await recargar();
   location.hash = 'mes';
-  avisar(nuevos.length ? `${nuevos.length} ${nuevos.length === 1 ? 'movimiento nuevo' : 'movimientos nuevos'}` : 'Ya estaba todo');
+  avisar(nuevos.length ? cuantos(nuevos.length) : nombrar.length ? `${nombrar.length} ${nombrar.length === 1 ? 'nombre puesto' : 'nombres puestos'}` : 'Ya estaba todo');
 }
+const cuantos = n => `${n} ${n === 1 ? 'movimiento nuevo' : 'movimientos nuevos'}`;
+
+/* Banco e iPhone: se leen al abrir y al volver a la app, sin hacer esperar */
+let ultimaLectura = 0;
+function leerBanco(accion = 'abrir') {
+  if (accion === 'abrir' && (S.leyendo || !S.sesion || Date.now() - ultimaLectura < 60000)) return S.leyendo;
+  ultimaLectura = Date.now();
+  const f = async () => {
+    S.auto = await db.banco(accion);
+    if (!S.movs.length) return 0;
+    const { nuevos, cambios, sobran } = juntar(S.movs, S.auto, S.aj, hoy());
+    const base = S.movs.reduce((n, m) => Math.max(n, m.orden), 0);
+    await db.insertarBanco(nuevos.map((m, i) => ({ ...m, orden: base + i + 1 })));
+    for (const c of cambios) await db.cambiar([c.id], c.datos);
+    await db.borrar(sobran);
+    if (nuevos.length || cambios.length || sobran.length) {
+      const d = await db.cargar();
+      S.movs = d.movs; S.aj = { ...DEFECTO, ...d.ajustes };
+    }
+    await sinEscribir();
+    pintar();
+    if (nuevos.length) avisar(cuantos(nuevos.length));
+    return nuevos.length;
+  };
+  const p = Promise.resolve(S.leyendo).catch(() => {}).then(f);
+  S.leyendo = p.finally(() => { S.leyendo = null; });
+  S.leyendo.catch(() => {});
+  return p;
+}
+// Si está escribiendo en la página, se espera a que acabe para no borrarle lo que lleva.
+const sinEscribir = () => new Promise(r => {
+  const el = document.activeElement;
+  if (!app.contains(el) || !el.matches('input:not([type=range]):not([type=checkbox])')) return r();
+  el.addEventListener('blur', () => setTimeout(r, 300), { once: true });
+});
 
 /* Acciones */
 const ACC = {
@@ -353,7 +399,7 @@ const ACC = {
   tipo: v => { S.tipo = v; S.abierta = S.trozo = null; S.todas = false; pintar(); },
   movimientos: () => { S.busca = ''; S.irA = 'm-' + S.mes; location.hash = 'movimientos'; },
   async excepcion(v, b) {
-    const m = S.movs.find(x => x.id === b.dataset.id), c = { clase: v === 'si' ? 'fuera' : 'dia', manual: true };
+    const m = S.movs.find(x => x.id === b.dataset.id), c = { clase: { si: 'fuera', no: 'dia' }[v] || v, manual: true };
     await db.cambiar([m.id], c); Object.assign(m, c); pintar();
     if (v === 'si') hojaMov(m.id);
   },
@@ -364,6 +410,8 @@ const ACC = {
   },
   async cat(v) {
     const m = S.movs.find(x => x.id === hoja.dataset.mov), k = norma(m.concepto);
+    // Lo que no tiene nombre se clasifica de uno en uno.
+    if (m.tipo === 'banco') { await db.cambiar([m.id], { categoria: v }); m.categoria = v; pintar(); return hojaMov(m.id); }
     const iguales = S.movs.filter(x => x.tipo === 'tarjeta' && norma(x.concepto) === k);
     await db.cambiar(iguales.map(x => x.id), { categoria: v });
     await guardarAj({ categorias: { ...S.aj.categorias, [k]: v } });
@@ -371,14 +419,20 @@ const ACC = {
     if (iguales.length > 1) avisar(`Cambiado en ${iguales.length} movimientos`);
   },
   async banco() {
-    if (!S.auto) return mirarAuto();
+    if (!S.auto) { avisar('Leyendo…'); await leerBanco('abrir'); return; }
     if (!S.auto.listo) return avisar('Primero hay que guardar las claves en Supabase');
-    if (S.auto.conectado && new Date(S.auto.hasta) > new Date()) { avisar('Leyendo…'); const { leidos } = await db.banco('leer'); await mirarAuto(); return avisar(`${leidos} movimientos leídos`); }
+    if (S.auto.conectado && !tocaRenovar()) {
+      avisar('Leyendo…');
+      const n = await leerBanco('leer');
+      return S.auto.fallo ? avisar(S.auto.fallo) : n || avisar('Todo al día');
+    }
+    // Trade Republic vuelve siempre a Chrome: hay que salir también desde Chrome.
+    if (navigator.standalone) { location.href = `googlechromes://${location.host}${location.pathname}#ajustes`; return; }
     avisar('Abriendo Trade Republic…');
     location.href = (await db.banco('conectar')).url;
   },
   async iphone() {
-    if (!S.clave) { S.clave = await db.claveIphone(); pintar(); return avisar('Lista. Toca otra vez para copiarla'); }
+    if (!S.clave) { S.clave = await db.claveIphone(); return avisar('Toca otra vez para copiarla'); }
     await navigator.clipboard.writeText(S.clave); avisar('Clave copiada');
   },
   async salir() { await db.salir(); location.reload(); },
@@ -403,6 +457,7 @@ document.addEventListener('submit', e => {
         throw new Error({ invalid_credentials: 'Correo o contraseña incorrectos', email_not_confirmed: 'Confirma antes el correo que te enviamos' }[x.code] || x.message);
       }
       await recargar();
+      leerBanco()?.catch(() => {});
     }
   }).finally(() => { if (boton) boton.disabled = false; });
 });
@@ -498,7 +553,7 @@ $('#nueva').addEventListener('click', async () => {
   } catch { /* se recarga igualmente */ }
   location.replace(`${location.pathname}?v=${encodeURIComponent(versionNueva)}${location.hash}`);
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) mirarVersion(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { mirarVersion(); leerBanco()?.catch(() => {}); } });
 setInterval(mirarVersion, 600000);
 mirarVersion();
 
@@ -512,6 +567,7 @@ mirarVersion();
       history.replaceState(null, '', location.pathname + location.hash);
       avisar({ si: 'Banco conectado', no: 'No se ha dado permiso', vacio: 'El banco no ha enviado ninguna cuenta', error: 'Conectado a medias. Prueba otra vez' }[vuelta] || '');
     }
+    leerBanco()?.catch(e => console.warn(e.message));
   } catch (e) {
     console.error(e);
     app.innerHTML = '<div class="vacio"><p>No se han podido cargar tus datos</p><button class="boton" data-a="reintentar">Reintentar</button></div>';

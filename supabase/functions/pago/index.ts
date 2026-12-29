@@ -13,7 +13,7 @@ Deno.serve(async (req) => {
   if (!/^[0-9a-f]{64}$/.test(clave)) return new Response("Clave incorrecta", { status: 401 });
   const { data: u } = await db.from("iphone_clave").select("user_id").eq("clave", clave).maybeSingle();
   if (!u) return new Response("Clave incorrecta", { status: 401 });
-  const { error } = await db.from("iphone_prueba").insert({ user_id: u.user_id, dato: { comercio: texto(d.comercio), importe: texto(d.importe), tarjeta: texto(d.tarjeta), otros: Object.keys(d).filter((k) => !["clave", "comercio", "importe", "tarjeta"].includes(k)) } });
+  const { error } = await db.from("iphone_pagos").insert({ user_id: u.user_id, dato: { comercio: texto(d.comercio), importe: texto(d.importe), tarjeta: texto(d.tarjeta), otros: Object.keys(d).filter((k) => !["clave", "comercio", "importe", "tarjeta"].includes(k)) } });
   if (error) { console.error(error.message); return new Response("No se ha guardado", { status: 500 }); }
   return new Response("Recibido");
 });

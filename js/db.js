@@ -14,7 +14,7 @@ export const salir = () => sb.auth.signOut();
 export async function cargar() {
   const movs = [];
   for (let n = 0; ; n += 1000) {
-    const t = ok(await sb.from('movimientos').select('id,fecha,importe,concepto,tipo,clase,categoria,manual,orden,tx_id,nota')
+    const t = ok(await sb.from('movimientos').select('id,fecha,importe,concepto,tipo,clase,categoria,manual,orden,tx_id,nota,banco_id,pago_id')
       .order('fecha', { ascending: false }).order('orden', { ascending: false }).order('id').range(n, n + 999));
     movs.push(...t.map(m => ({ ...m, importe: Number(m.importe) })));
     if (t.length < 1000) break;
@@ -42,6 +42,11 @@ export async function banco(accion) {
   if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message);
   return data;
 }
+// Los índices únicos de banco_id y pago_id impiden duplicar si la app está abierta en dos sitios.
+export async function insertarBanco(filas) {
+  for (const f of filas) { const { error } = await sb.from('movimientos').insert(f); if (error && error.code !== '23505') throw error; }
+}
+export async function borrar(ids) { if (ids.length) ok(await sb.from('movimientos').delete().in('id', ids)); }
 export async function claveIphone() {
   const hay = ok(await sb.from('iphone_clave').select('clave').maybeSingle());
   if (hay) return hay.clave;
