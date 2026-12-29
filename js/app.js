@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.20';
-import { leerArchivo } from './importar.js?v=2026-12-29.20';
-import { TAREAS, tareas, candidatos, neto, alrededor, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.20';
-import { VERSION } from './version.js?v=2026-12-29.20';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.20';
+import * as db from './db.js?v=2026-12-29.21';
+import { leerArchivo } from './importar.js?v=2026-12-29.21';
+import { TAREAS, tareas, candidatos, neto, comercio, alrededor, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.21';
+import { VERSION } from './version.js?v=2026-12-29.21';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.21';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -289,9 +289,9 @@ function vAfinar() {
 }
 function fichaAfinar(m, t) {
   const compra = m.importe < 0 && m.tipo !== 'transferencia', suelto = m.importe < 0 && !compra, tarea = S.af.tarea;
-  const reparto = compra && (tarea !== 'nombre' && tarea !== 'clasificar' || m.partes?.length || S.movs.some(x => x.va_con === m.id));
+  const reparto = suelto ? tarea === 'repartir' || tarea === 'marcado' || S.movs.some(x => x.va_con === m.id) || candidatos(m, S.movs).some(x => x.seguro) : compra && (tarea !== 'nombre' && tarea !== 'clasificar' || m.partes?.length || S.movs.some(x => x.va_con === m.id));
   return `<div class="af-cab"><h2>${esc(nombre(m))}</h2><b>${signo(m.importe)}</b></div>
-    <p class="mut">${fecha(m.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${m.nota ? `, ${esc(bonito(m.concepto))}` : ''}</p>
+    <p class="mut">${fecha(m.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${[hora(m), m.nota && esc(bonito(m.concepto)), comercio(m)].filter(Boolean).map(x => `, ${x}`).join('')}</p>${m.mensaje ? `<p>«${esc(m.mensaje)}»</p>` : ''}
     <input id="af-nota" data-id="${m.id}" maxlength="80" autocomplete="off" placeholder="¿Qué fue?" aria-label="Qué fue" value="${esc(m.nota || '')}">
     ${reparto ? repartoAfinar(m, t) : ''}
     ${compra || suelto ? `<div class="chips af-cats">${catsAfinar().map(([k, n], i) => `<button data-a="cat" data-v="${k}" aria-pressed="${k === (m.categoria || 'otros')}">${n}${TECLAS[i] ? `<kbd>${TECLAS[i]}</kbd>` : ''}</button>`).join('')}</div>` : ''}
@@ -309,11 +309,11 @@ function repartoAfinar(m, t) {
     ${resto > 0 ? `<form id="af-parte"><span>Separar</span><input id="af-cuanto" inputmode="decimal" placeholder="0,00" aria-label="Importe" autocomplete="off" required><span>€ a</span><select id="af-cat" aria-label="Categoría">${catsAfinar().filter(([k]) => k !== m.categoria && k !== 'amigos').map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select><button>Añadir</button></form>` : ''}</div>`;
 }
 function contexto(m) {
-  const cerca = alrededor(m, S.movs), otras = otrasVeces(m, S.movs).slice(0, 6), todo = [...cerca, m].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.orden - a.orden);
+  const cerca = alrededor(m, S.movs), otras = otrasVeces(m, S.movs).slice(0, 6), todo = [...cerca, m].sort((a, b) => b.fecha.localeCompare(a.fecha) || (a.momento && b.momento ? b.momento.localeCompare(a.momento) : b.orden - a.orden));
   let dia = '';
   return `<h2>Esos días</h2><ul>${todo.map(x => {
     const h = x.fecha === dia ? '' : `<li class="dia">${fecha(dia = x.fecha, { weekday: 'long', day: 'numeric' })}</li>`;
-    return `${h}<li class="${x === m ? 'este' : ''}"><span>${esc(nombre(x))}</span><span>${signo(x.importe)}</span></li>`;
+    return `${h}<li class="${x === m ? 'este' : ''}"><span>${esc(nombre(x))}${x.momento ? `<em>${hora(x)}</em>` : ''}</span><span>${signo(x.importe)}</span></li>`;
   }).join('')}</ul>${otras.length ? `<h2>Otras veces</h2><ul>${otras.map(x => `<li><span>${fecha(x.fecha, { day: 'numeric', month: 'short' })}${x.nota ? `, ${esc(x.nota)}` : x.categoria && x.categoria !== 'amigos' ? `, ${CATEGORIAS[x.categoria]}` : ''}</span><span>${signo(x.importe)}</span></li>`).join('')}</ul>` : ''}
     ${m.tipo === 'tarjeta' ? `<a class="af-google" href="https://www.google.com/search?q=${encodeURIComponent(sitio(m.concepto))}" target="_blank" rel="noopener noreferrer">Buscar en Google</a>` : ''}`;
 }
@@ -400,12 +400,17 @@ hoja.addEventListener('touchend', e => {
 });
 const chips = (a, ops, sel) => `<div class="chips">${ops.map(([k, t]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${k === sel}">${t}</button>`).join('')}</div>`;
 // Qué parte es suya, o a qué compra va un bizum.
+const hora = m => {
+  if (!m.momento) return '';
+  const d = new Date(m.momento), f = d.toLocaleDateString('sv-SE');
+  return `${f === m.fecha ? '' : `${fecha(f, { weekday: 'long', day: 'numeric' })}, `}${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+};
 const conQuien = m => {
   const c = m.va_con && S.movs.find(x => x.id === m.va_con);
   if (c) return `<br>va con ${esc(nombre(c))}`;
   return S.movs.some(x => x.va_con === m.id) ? `<br>tuyo, ${eur(neto(m, S.movs))}` : '';
 };
-const ficha = m => `<div class="ficha"><span>${esc(nombre(m))}</span><b class="${m.importe > 0 ? 'mas' : ''}">${signo(m.importe)}</b></div><p>${fecha(m.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${m.nota ? `<br>${esc(bonito(m.concepto))}` : ''}${conQuien(m)}</p>
+const ficha = m => `<div class="ficha"><span>${esc(nombre(m))}</span><b class="${m.importe > 0 ? 'mas' : ''}">${signo(m.importe)}</b></div><p>${fecha(m.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${hora(m) ? `, ${hora(m)}` : ''}${m.mensaje ? `<br>«${esc(m.mensaje)}»` : ''}${m.nota ? `<br>${esc(bonito(m.concepto))}` : ''}${conQuien(m)}</p>
   <form id="concepto"><input id="nota" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="¿Qué fue?" aria-label="Concepto" value="${esc(m.nota || '')}"></form>`;
 
 function hojaMov(id) {
@@ -446,7 +451,7 @@ async function importar(f) {
   for (const { e, m } of nombrar) await db.cambiar([e.id], { concepto: m.concepto, tipo: m.tipo, ...(e.manual ? {} : { clase: claseDe(m, S.aj, pagas) }), ...(e.categoria === 'otros' || m.tipo !== 'tarjeta' || e.categoria === 'amigos' ? { categoria: categoriaDe(m, S.aj.categorias) } : {}) });
   await recargar();
   location.hash = 'mes';
-  avisar(nuevos.length ? cuantos(nuevos.length) : nombrar.length ? `${nombrar.length} ${nombrar.length === 1 ? 'nombre puesto' : 'nombres puestos'}` : 'Ya estaba todo');
+  avisar(nuevos.length ? cuantos(nuevos.length) : nombrar.length ? `${nombrar.length} ${nombrar.length === 1 ? 'nombre puesto' : 'nombres puestos'}` : enlazar.length ? `${enlazar.length} completados` : 'Ya estaba todo');
 }
 const cuantos = n => `${n} ${n === 1 ? 'movimiento nuevo' : 'movimientos nuevos'}`;
 

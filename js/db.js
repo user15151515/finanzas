@@ -14,7 +14,7 @@ export const salir = () => sb.auth.signOut();
 export async function cargar() {
   const movs = [];
   for (let n = 0; ; n += 1000) {
-    const t = ok(await sb.from('movimientos').select('id,fecha,importe,concepto,tipo,clase,categoria,manual,orden,tx_id,nota,banco_id,pago_id,fecha_banco,va_con,partes,afinar,revisado')
+    const t = ok(await sb.from('movimientos').select('id,fecha,importe,concepto,tipo,clase,categoria,manual,orden,tx_id,nota,banco_id,pago_id,fecha_banco,va_con,partes,afinar,revisado,momento,mensaje,mcc')
       .order('fecha', { ascending: false }).order('orden', { ascending: false }).order('id').range(n, n + 999));
     movs.push(...t.map(m => ({ ...m, importe: Number(m.importe) })));
     if (t.length < 1000) break;
@@ -29,7 +29,7 @@ export const cambiar = async (ids, datos) => {
   for (let i = 0; i < ids.length; i += 100) ok(await sb.from('movimientos').update(datos).in('id', ids.slice(i, i + 100)));
 };
 export async function enlazar(l) {
-  for (let i = 0; i < l.length; i += 20) await Promise.all(l.slice(i, i + 20).map(async x => ok(await sb.from('movimientos').update({ tx_id: x.tx_id }).eq('id', x.id))));
+  for (let i = 0; i < l.length; i += 20) await Promise.all(l.slice(i, i + 20).map(async ({ id, ...c }) => ok(await sb.from('movimientos').update(c).eq('id', id))));
 }
 export async function guardarAjustes(datos) {
   const { user } = await sesion();

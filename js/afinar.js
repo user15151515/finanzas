@@ -1,5 +1,5 @@
 // Qué conviene repasar y cómo se reparte una compra. Sin acceso a la red ni a la página.
-import { norma, sitio } from './calculo.js?v=2026-12-29.20';
+import { norma, sitio } from './calculo.js?v=2026-12-29.21';
 
 const c = n => Math.round(n * 100);
 const dias = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
@@ -8,6 +8,7 @@ const SIN = 'Sin nombre';
 // Lo que ha entrado y todavía no está asignado a ninguna compra.
 const libre = m => m.importe > 0 && !m.va_con && m.clase === 'dia';
 const esCompra = m => m.importe < 0 && (m.clase === 'dia' || m.clase === 'fuera') && m.tipo !== 'transferencia';
+const envio = m => m.tipo === 'transferencia' && m.importe < 0 && (m.clase === 'dia' || m.clase === 'fuera');
 const esBizum = m => m.tipo === 'transferencia' || m.tipo === 'banco';
 
 // Seguro: la misma tienda devuelve, o el bizum es justo el total, la mitad, un tercio...
@@ -18,15 +19,25 @@ function exacto(compra, m) {
   return m.importe >= 4 && PARTES.some(p => Math.abs(total * p - m.importe) <= .021);
 }
 
+// Pagó por varios y cada uno le mandó lo mismo: 55,50 entre 6 son cinco bizums de 9,25.
+function grupo(compra, l) {
+  for (let n = 3; n <= 15; n++) {
+    const g = l.filter(m => m.importe >= 2 && Math.abs(-compra.importe / n - m.importe) <= .03);
+    if (g.length >= 2 && g.length >= n - 2 && g.length <= n) return new Set(g);
+  }
+  return new Set();
+}
+
 // Bizums que pueden ser de esta compra: dos días antes y hasta diez después.
 export function candidatos(compra, movs) {
-  return movs.filter(m => {
+  const l = movs.filter(m => {
     if (m.va_con === compra.id) return true;
     if (!libre(m) || m.importe > -compra.importe + .5) return false;
     const d = dias(compra.fecha, m.fecha);
     if (m.tipo === 'tarjeta') return d >= 0 && d <= 45 && exacto(compra, m);
     return esBizum(m) && m.importe >= 1 && d >= -2 && d <= 10;
-  }).map(m => ({ m, seguro: exacto(compra, m), d: Math.abs(dias(compra.fecha, m.fecha)) }))
+  }), g = grupo(compra, l);
+  return l.map(m => ({ m, seguro: g.has(m) || (compra.tipo !== 'transferencia' && exacto(compra, m)), d: Math.abs(dias(compra.fecha, m.fecha)) }))
     .sort((a, b) => (b.m.va_con === compra.id) - (a.m.va_con === compra.id) || b.seguro - a.seguro || a.d - b.d || b.m.importe - a.m.importe);
 }
 
@@ -44,7 +55,7 @@ export function tareas(movs, desde, aprendidas = {}) {
   const tope = Object.fromEntries(Object.entries(cat).map(([k, v]) => [k, v.length >= 8 ? p90([...v]) * 2 : Infinity]));
 
   // Un bizum exacto puede encajar con varias compras: se propone solo en la más cercana.
-  const mejor = new Map(), compras = l.filter(m => esCompra(m) && !suya.has(m.id) && !m.partes);
+  const mejor = new Map(), compras = l.filter(m => (esCompra(m) || envio(m)) && !suya.has(m.id) && !m.partes);
   for (const x of compras) for (const k of candidatos(x, movs)) if (k.seguro) {
     const v = mejor.get(k.m.id);
     if (!v || k.d < v.d || (k.d === v.d && x.importe < v.importe)) mejor.set(k.m.id, { id: x.id, d: k.d, importe: x.importe });
@@ -59,7 +70,7 @@ export function tareas(movs, desde, aprendidas = {}) {
     marcado: l.filter(m => m.afinar),
     nombre: l.filter(m => falta(m, 'nombre') && !m.nota && !m.va_con && (m.concepto === SIN || (m.tipo === 'transferencia' && m.importe < 0 && m.clase === 'dia' && (m.categoria || 'amigos') === 'amigos'))),
     clasificar: l.filter(m => falta(m, 'clasificar') && esCompra(m) && (m.categoria || 'otros') === 'otros' && (m.concepto !== SIN || m.nota)),
-    repartir: compras.filter(m => falta(m, 'repartir') && (exactas.has(m.id) || (m.importe <= -40 && suma(m) >= -m.importe * .2))),
+    repartir: compras.filter(m => falta(m, 'repartir') && (exactas.has(m.id) || (m.importe <= -40 && !envio(m) && suma(m) >= -m.importe * .2))),
     revisar: l.filter(m => falta(m, 'revisar') && esCompra(m) && m.clase === 'dia' && !suya.has(m.id) && !m.partes && -m.importe >= 20 && (-m.importe > (tope[m.categoria] ?? Infinity) || aOjo(m))),
   };
   for (const k in t) orden(t[k]);
@@ -68,6 +79,9 @@ export function tareas(movs, desde, aprendidas = {}) {
 
 // Lo que queda de una compra al quitar lo devuelto.
 export const neto = (m, movs) => (c(-m.importe) - movs.reduce((s, x) => s + (x.va_con === m.id ? c(x.importe) : 0), 0)) / 100;
+
+const MCC = { 5812: 'restaurante', 5813: 'bar', 5814: 'comida rápida', 5411: 'supermercado', 5499: 'alimentación', 5462: 'panadería', 4121: 'taxi', 4111: 'transporte', 4131: 'autobús', 4112: 'tren', 4511: 'avión', 7011: 'hotel', 7523: 'aparcamiento', 4784: 'peaje', 5541: 'gasolinera', 5542: 'gasolinera', 7922: 'entradas', 7832: 'cine', 7911: 'baile', 7996: 'parque de atracciones', 7999: 'ocio', 7941: 'deporte', 5992: 'floristería', 5912: 'farmacia', 5651: 'ropa', 5621: 'ropa', 5691: 'ropa', 5661: 'zapatería', 5947: 'regalos', 5942: 'librería', 5977: 'cosmética', 9399: 'administración', 9222: 'multa', 5921: 'licores', 5993: 'estanco', 7230: 'peluquería', 5311: 'grandes almacenes', 5331: 'bazar', 5441: 'golosinas' };
+export const comercio = m => MCC[m.mcc] || '';
 
 export function alrededor(m, movs) {
   return movs.filter(x => x.id !== m.id && Math.abs(dias(x.fecha, m.fecha)) <= 2 && x.clase !== 'inversion');

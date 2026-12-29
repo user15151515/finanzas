@@ -79,7 +79,9 @@ export function leerCSV(texto) {
       : /TRADING|DELIVERY|CORPORATE|DIVIDEND|\bBUY\b|\bSELL\b|SAVEBACK|ROUND/.test(t) ? 'inversion'
         : /CARD/.test(t) ? 'tarjeta' : 'transferencia';
     const nombre = tipo === 'transferencia' ? v('counterparty_name') || v('description') || v('name') : v('name') || v('description') || v('counterparty_name');
-    res.push({ fecha, importe, tipo, tx_id: v('transaction_id') || null, concepto: tipo === 'interes' ? 'Intereses' : limpiar(nombre) });
+    const cuando = /T|\d \d\d:/.test(v('datetime')) ? new Date(v('datetime')) : null;
+    const extra = { momento: cuando && !isNaN(cuando) ? cuando.toISOString() : null, mensaje: v('payment_reference').slice(0, 200) || null, mcc: /^\d{3,4}$/.test(v('mcc_code')) ? v('mcc_code').padStart(4, '0') : null };
+    res.push({ fecha, importe, tipo, ...extra, tx_id: v('transaction_id') || null, concepto: tipo === 'interes' ? 'Intereses' : limpiar(nombre) });
   }
   res.sort((a, b) => a.fecha.localeCompare(b.fecha));
   return { filas: res };

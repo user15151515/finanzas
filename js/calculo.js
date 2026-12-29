@@ -130,9 +130,14 @@ export function separarNuevos(hay, llega) {
   const clave = (f, m) => `${f}|${Math.round(m.importe * 100)}`;
   const porTx = new Map(hay.filter(m => m.tx_id).map(m => [m.tx_id, m]));
   let resto = [];
+  // El CSV trae más que el PDF: hora, mensaje del bizum y tipo de comercio.
+  const completar = (e, m) => {
+    const c = Object.fromEntries(['tx_id', 'momento', 'mensaje', 'mcc'].filter(k => m[k] && !e[k]).map(k => [k, m[k]]));
+    if (Object.keys(c).length) enlazar.push({ id: e.id, ...c });
+  };
   for (const m of llega) {
     const e = m.tx_id && porTx.get(m.tx_id);
-    if (e) libres.delete(e); else resto.push(m);
+    if (e) { libres.delete(e); completar(e, m); } else resto.push(m);
   }
   const desde = llega.reduce((a, m) => (m.fecha < a ? m.fecha : a), '9999');
   for (const d of [0, -1, 1]) {
@@ -147,7 +152,7 @@ export function separarNuevos(hay, llega) {
       if (n < 0) return true;
       const [e] = lista.splice(n, 1);
       libres.delete(e);
-      if (m.tx_id && !e.tx_id) enlazar.push({ id: e.id, tx_id: m.tx_id });
+      completar(e, m);
       if (e.tipo === 'banco') nombrar.push({ e, m });
       return false;
     });
@@ -245,13 +250,13 @@ export function juntar(movs, { lineas, pagos, leido }, aj, hoy) {
     if (!importe) continue;
     const concepto = p.comercio.trim() || SIN_NOMBRE;
     const sin = cerca(v.filter(x => x.tipo === 'banco' && !x.pago_id), p.fecha, importe, [-1, 4]);
-    if (sin) { cambiar(sin, { pago_id: p.id, ...(sin.fecha !== p.fecha ? { fecha: p.fecha, fecha_banco: sin.fecha } : {}), ...tienda(concepto), ...(sin.categoria === 'otros' ? { categoria: catTienda(concepto) } : {}) }); continue; }
+    if (sin) { cambiar(sin, { pago_id: p.id, momento: p.momento ?? null, ...(sin.fecha !== p.fecha ? { fecha: p.fecha, fecha_banco: sin.fecha } : {}), ...tienda(concepto), ...(sin.categoria === 'otros' ? { categoria: catTienda(concepto) } : {}) }); continue; }
     const ya = cerca(v.filter(x => x.tipo === 'tarjeta' && !x.pago_id), p.fecha, importe, [0, 1]);
-    if (ya) { cambiar(ya, { pago_id: p.id }); continue; }
+    if (ya) { cambiar(ya, { pago_id: p.id, momento: ya.momento ?? p.momento ?? null }); continue; }
     const l = cerca(quedan, p.fecha, importe, [-1, 4]);
     if (l) quedan.splice(quedan.indexOf(l), 1);
     else if (p.fecha < mover(hoy, -5)) continue;
-    crear({ fecha: p.fecha, fecha_banco: l && l.fecha !== p.fecha ? l.fecha : null, importe, ...tienda(concepto), clase: 'dia', categoria: catTienda(concepto), pago_id: p.id, banco_id: l?.id ?? null });
+    crear({ fecha: p.fecha, fecha_banco: l && l.fecha !== p.fecha ? l.fecha : null, importe, ...tienda(concepto), clase: 'dia', categoria: catTienda(concepto), momento: p.momento ?? null, pago_id: p.id, banco_id: l?.id ?? null });
   }
 
   // Interés: el ingreso del día 1 más parecido a lo esperado, uno por mes.
