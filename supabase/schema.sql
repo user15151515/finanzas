@@ -15,6 +15,7 @@ create table public.movimientos (
 );
 create index movimientos_user_fecha on public.movimientos (user_id, fecha desc);
 create unique index movimientos_user_tx on public.movimientos (user_id, tx_id) where tx_id is not null;
+-- "viajes" ya no se usa en la app.
 create table public.viajes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,

@@ -19,9 +19,8 @@ export async function cargar() {
     movs.push(...t.map(m => ({ ...m, importe: Number(m.importe) })));
     if (t.length < 1000) break;
   }
-  const viajes = ok(await sb.from('viajes').select('id,nombre,desde,hasta').order('desde', { ascending: false }));
   const aj = ok(await sb.from('ajustes').select('datos').maybeSingle());
-  return { movs, viajes, ajustes: aj?.datos || {} };
+  return { movs, ajustes: aj?.datos || {} };
 }
 export async function insertar(filas) {
   for (let i = 0; i < filas.length; i += 500) ok(await sb.from('movimientos').insert(filas.slice(i, i + 500)));
@@ -36,5 +35,3 @@ export async function guardarAjustes(datos) {
   const { user } = await sesion();
   ok(await sb.from('ajustes').upsert({ user_id: user.id, datos }));
 }
-export const crearViaje = async v => ok(await sb.from('viajes').insert(v));
-export const borrarViaje = async id => ok(await sb.from('viajes').delete().eq('id', id));

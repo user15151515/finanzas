@@ -6,12 +6,14 @@ export const CATEGORIAS = {
   salud: 'Salud', digital: 'Apps y web', amigos: 'Bizums', otros: 'Otros',
 };
 
-export const CLASES = {
-  dia: 'Cuenta', fuera: 'Excepcional', paga: 'Paga', regalo: 'Regalo',
-  prestamo: 'Préstamo', traspaso: 'Traspaso', interes: 'Interés', inversion: 'Inversión', duda: 'Por aclarar',
-};
 
 export const HORMIGA = 5;
+export const GRANDE = 100;
+
+// Cuenta todo salvo lo que se marque. Esto es lo que queda aparte del día a día.
+export const APARTE = new Set(['fuera', 'regalo', 'prestamo', 'interes']);
+const RESERVA = /AIRBNB|BOOKING|EDREAMS|VUELING|RYANAIR|EASYJET|IBERIA|HOTEL|HOSTEL|RENFE|OUIGO|TRAINLINE/;
+export const sugerida = m => m.clase === 'dia' && !m.manual && (Math.abs(m.importe) >= GRANDE || (m.tipo === 'tarjeta' && RESERVA.test(norma(m.concepto))));
 
 const PISTAS = [
   ['viaje', /AIRBNB|BOOKING|EDREAMS|VUELING|RYANAIR|EASYJET|IBERIA|HOTEL|HOSTEL|BOUNCE|RENFE|OUIGO/],
@@ -37,22 +39,18 @@ export function categoriaDe(m, aprendidas = {}) {
   return (PISTAS.find(([, re]) => re.test(n)) || ['otros'])[0];
 }
 
-// Decide si un movimiento cuenta para el límite. Lo ambiguo queda en "duda".
+// Solo se apartan de entrada la paga, los intereses y los traspasos entre cuentas propias.
 export function claseDe(m, aj, pagasVistas) {
   if (m.tipo === 'interes' || m.tipo === 'inversion') return m.tipo;
   if (m.tipo === 'tarjeta') return 'dia';
-  const yo = norma(aj.titular).split(' ').filter(Boolean);
-  const quien = norma(m.concepto).split(' ');
-  if (/^APPLE PAY/.test(quien.join(' '))) return 'traspaso';
+  const yo = norma(aj.titular).split(' ').filter(Boolean), quien = norma(m.concepto).split(' ');
+  if (quien[0] === 'APPLE' && quien[1] === 'PAY') return 'traspaso';
   if (yo.length > 1 && quien[0] === yo[0] && quien[1] === yo[1]) return 'traspaso';
   const mes = m.fecha.slice(0, 7);
   if (m.importe === aj.paga && +m.fecha.slice(8) <= 5 && !pagasVistas.has(mes)) {
     pagasVistas.add(mes);
     return 'paga';
   }
-  const familia = quien.some(t => yo.slice(1).includes(t) && t.length > 3) ||
-    quien.some(t => /^(MAMA|MAMI|PAPA|PAPI|MARE|PARE|ABU|ABUELA|ABUELO|AVIA|AVI|IAIA)$/.test(t));
-  if (familia || Math.abs(m.importe) >= limiteDe(aj, mes) * 0.75) return 'duda';
   return 'dia';
 }
 
@@ -63,29 +61,25 @@ export function limiteDe(aj, mes) {
   return v;
 }
 
-export const viajeDe = (m, viajes) => viajes.find(v => m.fecha >= v.desde && m.fecha <= v.hasta);
-
-export function claseReal(m, viajes) {
-  return m.clase === 'dia' && !m.manual && viajeDe(m, viajes) ? 'fuera' : m.clase;
-}
-
 const suma = l => Math.round(l.reduce((s, m) => s + m.importe * 100, 0)) / 100;
 
-export function resumen(movs, viajes, aj, mes) {
-  const del = movs.filter(m => m.fecha.startsWith(mes)).map(m => ({ ...m, real: claseReal(m, viajes) }));
-  const de = c => del.filter(m => m.real === c);
-  const dia = de('dia');
-  const limite = limiteDe(aj, mes);
-  const gastado = -suma(dia) || 0;
+export function agrupar(movs) {
+  const dia = movs.filter(m => m.clase === 'dia'), aparte = movs.filter(m => APARTE.has(m.clase));
   const hormiga = dia.filter(m => m.tipo === 'tarjeta' && m.importe < 0 && m.importe > -HORMIGA);
   const cats = {};
   for (const m of dia) (cats[m.categoria || 'otros'] ??= []).push(m);
+  const gordos = aparte.filter(m => m.clase === 'fuera' && (m.importe < 0 || m.tipo === 'tarjeta'));
   return {
-    mes, limite, gastado, queda: Math.round((limite - gastado) * 100) / 100, movs: del, dudas: de('duda').length,
-    fuera: -suma(de('fuera')) || 0, regalos: suma(de('regalo')), intereses: suma(de('interes')),
-    hormiga, totalHormiga: -suma(hormiga) || 0,
+    movs, gastado: -suma(dia) || 0, movsAparte: aparte, aparte: suma(aparte), hormiga, totalHormiga: -suma(hormiga) || 0,
+    excepciones: { id: 'excepciones', total: -suma(gordos) || 0, movs: gordos },
     categorias: Object.entries(cats).map(([id, l]) => ({ id, total: -suma(l) || 0, movs: l })).sort((a, b) => b.total - a.total),
   };
+}
+
+export function resumen(movs, aj, mes) {
+  const g = agrupar(movs.filter(m => m.fecha.startsWith(mes))), limite = limiteDe(aj, mes);
+  const queda = Math.round((limite - g.gastado) * 100) / 100;
+  return { ...g, mes, limite, queda, dia: queda, total: Math.round((queda + g.aparte) * 100) / 100 };
 }
 
 export function mesesEntre(a, b) {
