@@ -1,5 +1,5 @@
 // Qué conviene repasar y cómo se reparte una compra. Sin acceso a la red ni a la página.
-import { norma, sitio } from './calculo.js?v=2026-12-29.23';
+import { norma, sitio } from './calculo.js?v=2026-12-29.24';
 
 const c = n => Math.round(n * 100);
 const dias = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
@@ -43,8 +43,6 @@ export function candidatos(compra, movs) {
 
 const p90 = l => l.sort((a, b) => a - b)[Math.floor(l.length * .9)] || 0;
 
-export const TAREAS = [['marcado', 'Por afinar'], ['nombre', 'Poner nombre'], ['clasificar', 'Clasificar'], ['repartir', 'Repartir'], ['revisar', 'Revisar']];
-
 // Cada tarea, con lo que más dinero mueve primero.
 export function tareas(movs, desde, aprendidas = {}) {
   const l = movs.filter(m => m.fecha.slice(0, 7) >= desde), falta = (m, t) => !(m.revisado || []).includes(t);
@@ -83,8 +81,10 @@ export const neto = (m, movs) => (c(-m.importe) - movs.reduce((s, x) => s + (x.v
 const MCC = { 5812: 'restaurante', 5813: 'bar', 5814: 'comida rápida', 5411: 'supermercado', 5499: 'alimentación', 5462: 'panadería', 4121: 'taxi', 4111: 'transporte', 4131: 'autobús', 4112: 'tren', 4511: 'avión', 7011: 'hotel', 7523: 'aparcamiento', 4784: 'peaje', 5541: 'gasolinera', 5542: 'gasolinera', 7922: 'entradas', 7832: 'cine', 7911: 'baile', 7996: 'parque de atracciones', 7999: 'ocio', 7941: 'deporte', 5992: 'floristería', 5912: 'farmacia', 5651: 'ropa', 5621: 'ropa', 5691: 'ropa', 5661: 'zapatería', 5947: 'regalos', 5942: 'librería', 5977: 'cosmética', 9399: 'administración', 9222: 'multa', 5921: 'licores', 5993: 'estanco', 7230: 'peluquería', 5311: 'grandes almacenes', 5331: 'bazar', 5441: 'golosinas' };
 export const comercio = m => MCC[m.mcc] || '';
 
-export function alrededor(m, movs) {
-  return movs.filter(x => x.id !== m.id && Math.abs(dias(x.fecha, m.fecha)) <= 2 && x.clase !== 'inversion');
+// Las compras de las que puede venir un bizum recibido.
+export function comprasDe(m, movs, seguros) {
+  return movs.filter(x => m.va_con === x.id || ((esCompra(x) || envio(x)) && -x.importe >= m.importe - .5 && dias(x.fecha, m.fecha) >= -2 && dias(x.fecha, m.fecha) <= 10))
+    .sort((a, b) => (b.id === m.va_con) - (a.id === m.va_con) || (seguros.get(m.id) === b.id) - (seguros.get(m.id) === a.id) || Math.abs(dias(a.fecha, m.fecha)) - Math.abs(dias(b.fecha, m.fecha)) || a.importe - b.importe);
 }
 export function otrasVeces(m, movs) {
   if (m.concepto === SIN) return [];

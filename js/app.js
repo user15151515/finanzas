@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.23';
-import { leerArchivo } from './importar.js?v=2026-12-29.23';
-import { TAREAS, tareas, candidatos, neto, comercio, alrededor, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.23';
-import { VERSION } from './version.js?v=2026-12-29.23';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.23';
+import * as db from './db.js?v=2026-12-29.24';
+import { leerArchivo } from './importar.js?v=2026-12-29.24';
+import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.24';
+import { VERSION } from './version.js?v=2026-12-29.24';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.24';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -57,7 +57,8 @@ const cabMes = (extra = '') => {
   return `<header><div class="mes"><button class="ico" data-a="mes" data-v="-1" aria-label="Mes anterior" ${S.mes <= primerMes() ? 'disabled' : ''}>${ICO.izq}</button>
     <h1>${nombreMes(S.mes)}${otro ? ' ' + S.mes.slice(2, 4) : ''}</h1><button class="ico" data-a="mes" data-v="1" aria-label="Mes siguiente" ${S.mes >= ult ? 'disabled' : ''}>${ICO.der}</button></div>${extra}${acciones()}</header>`;
 };
-const acciones = () => `<a class="afinar-btn" href="#afinar">Afinar</a><button class="ico refrescar" data-a="refrescar" aria-label="Actualizar">${ICO.refrescar}</button><a class="ico" href="#ajustes" aria-label="Ajustes">${ICO.ajustes}</a>`;
+const modoAfinar = si => `<button class="modo-af" role="switch" aria-checked="${si}" data-a="modo">Modo afinar<i></i></button>`;
+const acciones = () => `${modoAfinar(false)}<button class="ico refrescar" data-a="refrescar" aria-label="Actualizar">${ICO.refrescar}</button><a class="ico" href="#ajustes" aria-label="Ajustes">${ICO.ajustes}</a>`;
 
 const monedas = (llenas, n) => `<div class="monedas" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < llenas ? 'si' : ''}"></i>`).join('')}</div>`;
 
@@ -273,56 +274,65 @@ function vAjustes() {
     <button class="linea" data-a="salir">Cerrar sesión</button><p class="mut centro">versión ${VERSION}</p></div>`;
 }
 
-/* Afinar, en el ordenador: un movimiento cada vez, con lo que hace falta para saber qué fue */
-S.af = { tarea: null, id: null, pasados: new Set(), hechos: [], q: '' };
+/* Modo afinar, en el ordenador: todos los movimientos a un lado y el elegido al otro */
+S.af = { id: null, filtro: 'todos', busca: '', q: '', abierto: false };
 const TECLAS = '1234567890';
+const REPASOS = ['nombre', 'clasificar', 'repartir', 'revisar'];
 const catsAfinar = () => Object.entries(CATEGORIAS);
+function afLista() {
+  const af = S.af, num = porImporte(af.busca), q = norma(af.busca);
+  return S.movs.filter(m => (af.filtro === 'todos' || af.pend.has(m.id) || m.id === af.id) && (!q && !num || num?.(m) || q && (norma(m.concepto).includes(q) || norma(nombre(m)).includes(q))));
+}
+function filasAfinar() {
+  let mes = '', dia = '';
+  return afLista().map(m => {
+    let h = '';
+    if (m.fecha.slice(0, 7) !== mes) { mes = m.fecha.slice(0, 7); h += `<li class="cabmes">${nombreMes(mes)} ${mes.slice(0, 4)}</li>`; }
+    if (m.fecha !== dia) { dia = m.fecha; h += `<li class="dia">${fecha(dia, { weekday: 'long', day: 'numeric' })}</li>`; }
+    return `${h}<li><button class="af-fila ${S.af.pend.has(m.id) ? 'pend' : ''}" data-a="af-ir" data-v="${m.id}" aria-current="${m.id === S.af.id}"><span>${esc(nombre(m))}${m.va_con ? `<em>${esc(deQue(m))}</em>` : ''}${m.afinar ? '<em>por afinar</em>' : ''}</span><span class="${m.importe > 0 ? 'entra' : ''}">${signo(m.importe)}</span></button></li>`;
+  }).join('') || '<li class="mut">Nada</li>';
+}
 function vAfinar() {
-  const t = tareas(S.movs, primerMes(), S.aj.categorias), af = S.af;
+  const af = S.af, t = tareas(S.movs, primerMes(), S.aj.categorias);
   af.t = t;
-  if (!af.tarea) af.tarea = TAREAS.find(([k]) => t[k].length)?.[0] || 'nombre';
-  const cola = t[af.tarea].filter(m => !af.pasados.has(m.id));
-  let m = S.movs.find(x => x.id === af.id);
-  if (!m) { m = cola[0]; af.id = m?.id; af.q = ''; }
-  const quedan = cola.length;
-  return `<header><h1>Afinar</h1><button class="ico" data-a="volver" aria-label="Cerrar">${ICO.cerrar}</button></header>
-    <div class="tareas">${TAREAS.filter(([k]) => k !== 'marcado' || t[k].length || af.tarea === k).map(([k, n]) => `<button data-a="af-tarea" data-v="${k}" aria-pressed="${k === af.tarea}">${n}<span>${t[k].length || ''}</span></button>`).join('')}</div>
-    ${m ? `<div class="afinar"><section>${fichaAfinar(m, t)}
-      <div class="af-pie"><button class="boton" data-a="af-listo">Listo</button>${af.tarea === 'marcado' ? '' : '<button class="boton claro" data-a="af-nose">No lo sé</button>'}<button class="af-luego" data-a="af-luego">Luego</button>${af.hechos.length ? '<button class="af-luego" data-a="af-atras">Atrás</button>' : ''}<span class="mut">${quedan > 1 ? `quedan ${quedan}` : ''}</span></div></section>
-      <aside>${contexto(m)}</aside></div>` : `<p class="af-nada">${t[af.tarea].length ? 'El resto lo has dejado para luego' : 'Nada pendiente'}</p>${t[af.tarea].length ? '<button class="boton claro" data-a="af-repasar">Volver a verlos</button>' : ''}`}`;
+  af.pend = new Set(['marcado', ...REPASOS].flatMap(k => t[k].map(m => m.id)));
+  if (!afActual()) af.id = (S.movs.find(m => af.pend.has(m.id)) || S.movs[0]).id;
+  return `<header><h1>Movimientos</h1>${opciones('af-filtro', [['todos', 'Todos'], ['pend', `Pendientes ${af.pend.size || ''}`]], af.filtro)}${modoAfinar(true)}</header>
+    <div class="afinar"><section class="af-izq"><input id="af-busca" type="search" placeholder="Nombre o importe" aria-label="Buscar movimiento" autocomplete="off" value="${esc(af.busca)}"><ul id="af-lista">${filasAfinar()}</ul></section>
+    <section class="af-der">${fichaAfinar(afActual(), t)}</section></div>`;
 }
 function fichaAfinar(m, t) {
-  const compra = m.importe < 0 && m.tipo !== 'transferencia', suelto = m.importe < 0 && !compra, tarea = S.af.tarea;
-  const reparto = suelto ? tarea === 'repartir' || tarea === 'marcado' || S.movs.some(x => x.va_con === m.id) || candidatos(m, S.movs).some(x => x.seguro) : compra && (tarea !== 'nombre' && tarea !== 'clasificar' || m.partes?.length || S.movs.some(x => x.va_con === m.id));
+  const sale = m.importe < 0 && (m.clase === 'dia' || m.clase === 'fuera' || m.clase === 'regalo'), compra = m.importe < 0 && m.tipo !== 'transferencia', entra = m.importe > 0 && m.tipo !== 'interes' && (m.clase === 'dia' || m.va_con);
+  const unidos = S.movs.some(x => x.va_con === m.id), detectado = unidos || m.partes?.length || t.repartir.includes(m) || candidatos(m, S.movs).some(x => x.seguro && t.seguros.get(x.m.id) === m.id);
+  const otras = otrasVeces(m, S.movs).slice(0, 5);
   return `<div class="af-cab"><h2>${esc(nombre(m))}</h2><b>${signo(m.importe)}</b></div>
     <p class="mut">${fecha(m.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${[hora(m), nombre(m) !== bonito(m.concepto) && esc(bonito(m.concepto)), comercio(m)].filter(Boolean).map(x => `, ${x}`).join('')}</p>${m.mensaje ? `<p>«${esc(m.mensaje)}»</p>` : ''}
-    <input id="af-nota" data-id="${m.id}" maxlength="80" autocomplete="off" placeholder="¿Qué fue?" aria-label="Qué fue" value="${esc(m.nota || apodo(m))}">
-    ${m.tipo === 'tarjeta' ? `<label class="af-siempre"><input id="af-siempre" type="checkbox" ${!m.nota && (apodo(m) || S.af.tarea === 'clasificar') ? 'checked' : ''}>Llamar así siempre a ${esc(bonito(m.concepto))}</label>` : ''}
-    ${reparto ? repartoAfinar(m, t) : ''}
-    ${compra || suelto ? `<div class="chips af-cats">${catsAfinar().map(([k, n], i) => `<button data-a="cat" data-v="${k}" aria-pressed="${k === (m.categoria || 'otros')}">${n}${TECLAS[i] ? `<kbd>${TECLAS[i]}</kbd>` : ''}</button>`).join('')}</div>` : ''}
-    ${m.tipo === 'interes' ? '' : `<div class="chips af-clase">${[['dia', 'Cotidiano'], ['fuera', 'Excepcional'], ...(m.tipo === 'tarjeta' ? [] : [['prestamo', 'Préstamo'], ['traspaso', 'Entre mis cuentas']])].map(([k, n]) => `<button data-a="af-clase" data-v="${k}" aria-pressed="${k === (m.clase === 'regalo' ? 'fuera' : m.clase)}">${n}</button>`).join('')}</div>`}`;
+    ${m.tipo === 'interes' || m.va_con ? '' : `<input id="af-nota" data-id="${m.id}" maxlength="80" autocomplete="off" placeholder="¿Qué fue?" aria-label="Qué fue" value="${esc(m.nota || apodo(m))}">
+    ${m.tipo === 'tarjeta' ? `<label class="af-siempre"><input id="af-siempre" type="checkbox" ${!m.nota && (apodo(m) || (m.categoria || 'otros') === 'otros') ? 'checked' : ''}>Llamar así siempre a ${esc(bonito(m.concepto))}</label>` : ''}`}
+    ${sale ? (detectado || S.af.abierto ? repartoAfinar(m, t) : '<button class="af-mas" data-a="af-abrir">Me devolvieron una parte</button>') : ''}
+    ${entra ? vieneDe(m) : ''}
+    ${sale || compra ? `<div class="chips af-cats">${catsAfinar().map(([k, n], i) => `<button data-a="cat" data-v="${k}" aria-pressed="${k === (m.categoria || 'otros')}">${n}${TECLAS[i] ? `<kbd>${TECLAS[i]}</kbd>` : ''}</button>`).join('')}</div>` : ''}
+    ${m.tipo === 'interes' || m.va_con ? '' : `<div class="chips af-clase">${[['dia', 'Cotidiano'], ['fuera', 'Excepcional'], ...(m.tipo === 'tarjeta' ? [] : [['prestamo', 'Préstamo'], ['traspaso', 'Entre mis cuentas']]), ...(m.importe === S.aj.paga ? [['paga', 'Paga']] : [])].map(([k, n]) => `<button data-a="af-clase" data-v="${k}" aria-pressed="${k === (m.clase === 'regalo' ? 'fuera' : m.clase)}">${n}</button>`).join('')}</div>`}
+    <div class="af-pie"><button class="boton" data-a="af-listo">Listo</button>${S.af.pend.has(m.id) ? '<button class="boton claro" data-a="af-nose">No lo sé</button>' : ''}</div>
+    ${otras.length || m.tipo === 'tarjeta' ? `<div class="af-otras">${otras.length ? `<h2>Otras veces</h2><ul>${otras.map(x => `<li><button data-a="af-ir" data-v="${x.id}"><span>${fecha(x.fecha, { day: 'numeric', month: 'short' })}${x.nota ? `, ${esc(x.nota)}` : x.categoria && x.categoria !== 'amigos' ? `, ${CATEGORIAS[x.categoria]}` : ''}</span><span>${signo(x.importe)}</span></button></li>`).join('')}</ul>` : ''}
+    ${m.tipo === 'tarjeta' ? `<a class="af-google" href="https://www.google.com/search?q=${encodeURIComponent(sitio(m.concepto))}" target="_blank" rel="noopener noreferrer">Buscar en Google</a>` : ''}</div>` : ''}`;
+}
+// Un bizum recibido: de qué compra es. Se une desde aquí igual que desde la compra.
+function vieneDe(m) {
+  const l = comprasDe(m, S.movs, S.af.t.seguros).slice(0, 6);
+  return l.length ? `<div class="af-rep"><p>¿De qué te lo devolvían?</p><ul>${l.map(x => `<li><label><input type="checkbox" data-compra="${x.id}" ${m.va_con === x.id ? 'checked' : ''}><span>${esc(nombre(x))}${S.af.t.seguros.get(m.id) === x.id && !m.va_con ? '<em>encaja justo</em>' : ''}</span><span class="mut">${fecha(x.fecha, { day: 'numeric', month: 'short' })}</span><b>${eur(-x.importe)}</b></label></li>`).join('')}</ul></div>` : '';
 }
 function repartoAfinar(m, t) {
   const cs = candidatos(m, S.movs), ids = new Set(cs.map(x => x.m.id)), extra = buscarBizum(S.af.q, m, S.movs).filter(x => !ids.has(x.id)).map(x => ({ m: x }));
   const mio = neto(m, S.movs), partes = m.partes || [];
-  const fila = ({ m: x }) => `<li><label><input type="checkbox" data-biz="${x.id}" ${x.va_con === m.id ? 'checked' : ''}><span>${esc(nombre(x))}${t.seguros.get(x.id) === m.id && !x.va_con ? '<em>encaja justo</em>' : ''}</span><span class="mut">${fecha(x.fecha, { day: 'numeric', month: 'short' })}</span><b>${eur(x.importe)}</b></label></li>`;
-  return `<div class="af-rep"><p>¿Qué te devolvieron?</p><ul>${[...cs, ...extra].map(fila).join('')}</ul>
+  const una = ({ m: x }) => `<li><label><input type="checkbox" data-biz="${x.id}" ${x.va_con === m.id ? 'checked' : ''}><span>${esc(nombre(x))}${t.seguros.get(x.id) === m.id && !x.va_con ? '<em>encaja justo</em>' : ''}</span><span class="mut">${fecha(x.fecha, { day: 'numeric', month: 'short' })}</span><b>${eur(x.importe)}</b></label></li>`;
+  return `<div class="af-rep"><p>¿Qué te devolvieron?</p><ul>${[...cs, ...extra].map(una).join('')}</ul>
     <input id="af-q" type="search" placeholder="Buscar otro bizum" aria-label="Buscar otro bizum" autocomplete="off" value="${esc(S.af.q)}">
     <p class="af-mio"><span>Tuyo</span><b>${eur(mio)}</b></p>${mio < 0 ? '<p class="menos">Te han devuelto más de lo que costó</p>' : ''}
     ${partes.map((p, i) => `<div class="af-parte"><span>${eur(p.importe)}</span><span>van a ${CATEGORIAS[p.categoria]}</span><button class="ico" data-a="af-quitar" data-v="${i}" aria-label="Quitar">${ICO.cerrar}</button></div>`).join('')}</div>`;
 }
-function contexto(m) {
-  const cerca = alrededor(m, S.movs), otras = otrasVeces(m, S.movs).slice(0, 6), todo = [...cerca, m].sort((a, b) => b.fecha.localeCompare(a.fecha) || (a.momento && b.momento ? b.momento.localeCompare(a.momento) : b.orden - a.orden));
-  let dia = '';
-  return `<h2>Esos días</h2><ul>${todo.map(x => {
-    const h = x.fecha === dia ? '' : `<li class="dia">${fecha(dia = x.fecha, { weekday: 'long', day: 'numeric' })}</li>`;
-    return `${h}<li class="${x === m ? 'este' : ''}"><span>${esc(nombre(x))}${x.va_con ? `<em>${esc(deQue(x))}</em>` : ''}${x.momento ? `<em>${hora(x)}</em>` : ''}</span><span>${signo(x.importe)}</span></li>`;
-  }).join('')}</ul>${otras.length ? `<h2>Otras veces</h2><ul>${otras.map(x => `<li><span>${fecha(x.fecha, { day: 'numeric', month: 'short' })}${x.nota ? `, ${esc(x.nota)}` : x.categoria && x.categoria !== 'amigos' ? `, ${CATEGORIAS[x.categoria]}` : ''}</span><span>${signo(x.importe)}</span></li>`).join('')}</ul>` : ''}
-    ${m.tipo === 'tarjeta' ? `<a class="af-google" href="https://www.google.com/search?q=${encodeURIComponent(sitio(m.concepto))}" target="_blank" rel="noopener noreferrer">Buscar en Google</a>` : ''}`;
-}
 const afActual = () => S.movs.find(x => x.id === S.af.id);
 async function afCambiar(m, c) { await db.cambiar([m.id], c); Object.assign(m, c); }
-// El campo lleva apuntado de quién es: al cambiar de movimiento, el navegador puede avisar tarde.
 async function afNota(campo = $('#af-nota')) {
   const m = campo && S.movs.find(x => x.id === campo.dataset.id), texto = campo?.value.trim() || null;
   if (!m) return;
@@ -335,21 +345,25 @@ async function afNota(campo = $('#af-nota')) {
   const nota = siempre || texto === antes ? null : texto;
   if (nota !== (m.nota || null)) { m.nota = nota; await db.cambiar([m.id], { nota }); }
 }
-// "Listo" y "No lo sé" lo quitan de esta tarea; "Luego" lo deja para otro rato.
-async function afSeguir(como) {
+async function afIr(id) {
+  await afNota();
+  Object.assign(S.af, { id, q: '', abierto: false });
+  pintar();
+  app.querySelector('.af-fila[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
+}
+const afVecino = d => { const l = afLista(), i = l.findIndex(m => m.id === S.af.id); return l[i + d]?.id; };
+// Repasado: se quita de pendientes y pasa al siguiente de la lista.
+async function afListo(sabe) {
   const m = afActual(), af = S.af;
   if (!m || af.ocupado) return;
   af.ocupado = true;
   try {
     await afNota();
-    if (como === 'luego') af.pasados.add(m.id);
-    else {
-      af.hechos.push({ id: m.id, tarea: af.tarea, revisado: m.revisado || [], afinar: !!m.afinar });
-      await afCambiar(m, { afinar: como === 'listo' ? false : !!m.afinar, revisado: [...new Set([...(m.revisado || []), ...(af.tarea === 'marcado' ? [] : [af.tarea])])] });
-    }
-    af.id = null; af.q = '';
+    const sig = afVecino(1) || afVecino(-1) || m.id;
+    if (af.pend.has(m.id)) await afCambiar(m, { afinar: sabe ? false : !!m.afinar, revisado: [...new Set([...(m.revisado || []), ...REPASOS])] });
+    af.ocupado = false;
+    await afIr(sig);
   } finally { af.ocupado = false; }
-  pintar(); scrollTo(0, 0);
 }
 app.addEventListener('change', e => {
   if (e.target.id === 'af-nota') intentar(() => afNota(e.target));
@@ -360,6 +374,8 @@ app.addEventListener('change', e => {
     if (apodo(m)) { const nombres = { ...S.aj.nombres }; delete nombres[sitio(m.concepto)]; await guardarAj({ nombres }); }
     if (nota !== (m.nota || null)) await afCambiar(m, { nota });
   });
+  const compra = e.target.dataset.compra;
+  if (compra) intentar(async () => { await afCambiar(afActual(), { va_con: e.target.checked ? compra : null }); pintar(); });
   const biz = e.target.dataset.biz;
   if (biz) intentar(async () => {
     const x = S.movs.find(y => y.id === biz);
@@ -368,6 +384,7 @@ app.addEventListener('change', e => {
   });
 });
 app.addEventListener('input', e => {
+  if (e.target.id === 'af-busca') { S.af.busca = e.target.value; $('#af-lista').innerHTML = filasAfinar(); $('#af-lista').scrollTop = 0; return; }
   if (e.target.id !== 'af-q') return;
   S.af.q = e.target.value;
   const p = e.target.selectionStart;
@@ -376,12 +393,13 @@ app.addEventListener('input', e => {
 document.addEventListener('keydown', e => {
   if (location.hash !== '#afinar' || hoja.open || e.metaKey || e.ctrlKey || e.altKey || !afActual()) return;
   const en = e.target;
-  if (en.id === 'af-nota') { if (e.key === 'Enter') { e.preventDefault(); intentar(() => afSeguir('listo')); } else if (e.key === 'Escape') en.blur(); return; }
+  if (en.id === 'af-nota') { if (e.key === 'Enter') { e.preventDefault(); intentar(() => afListo(true)); } else if (e.key === 'Escape') en.blur(); return; }
   if (en.matches('input:not([type=checkbox]),select')) return;
   const i = TECLAS.indexOf(e.key);
   if (i >= 0 && $('.af-cats')) return intentar(() => ACC.cat(catsAfinar()[i][0]));
-  if (e.key === 'Enter' && en.closest('button,a')) return;
-  const f = { Enter: () => afSeguir('listo'), n: () => S.af.tarea !== 'marcado' && afSeguir('nose'), ArrowRight: () => afSeguir('luego'), ArrowLeft: () => ACC['af-atras']() }[e.key];
+  if (e.key === 'Enter' && en.closest('button:not(.af-fila),a')) return;
+  const mover = d => { const id = afVecino(d); return id && afIr(id); };
+  const f = { Enter: () => afListo(true), n: () => S.af.pend.has(S.af.id) && afListo(false), ArrowDown: () => mover(1), ArrowUp: () => mover(-1) }[e.key];
   if (f) { e.preventDefault(); intentar(async () => f()); }
 });
 
@@ -392,7 +410,9 @@ function pintar() {
   S.ef = efectivos(S.movs);
   const v = VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : 'mes';
   nav.hidden = !S.movs.length;
+  const y = $('#af-lista')?.scrollTop;
   app.innerHTML = S.movs.length ? VISTAS[v]() : vVacio();
+  if ($('#af-lista')) y === undefined ? app.querySelector('.af-fila[aria-current=true]')?.scrollIntoView({ block: 'center' }) : $('#af-lista').scrollTop = y;
   nav.querySelectorAll('a').forEach(a => (a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   if ($('#linea')) marcarDia(S.linea.l.length - 1);
   if (v !== vistaPrevia) { scrollTo(0, 0); if (!SUELTAS.includes(v)) S.volver = v; }
@@ -577,17 +597,12 @@ const ACC = {
     if (new Date(S.auto.hasta) < new Date()) return avisar('Hay que renovar el permiso del banco');
     avisar(S.auto.fallo || (n ? cuantos(n) : 'Nada nuevo'));
   },
-  'af-tarea': async v => { await afNota(); Object.assign(S.af, { tarea: v, id: null, q: '', pasados: new Set() }); pintar(); },
-  'af-listo': () => afSeguir('listo'),
-  'af-nose': () => afSeguir('nose'),
-  'af-luego': () => afSeguir('luego'),
-  'af-repasar': () => { S.af.pasados = new Set(); pintar(); },
-  async 'af-atras'() {
-    const h = S.af.hechos.pop(), m = h && S.movs.find(x => x.id === h.id);
-    if (!m) return;
-    await afNota(); await afCambiar(m, { revisado: h.revisado, afinar: h.afinar });
-    Object.assign(S.af, { tarea: h.tarea, id: h.id, q: '' }); pintar();
-  },
+  modo: () => { location.hash = location.hash === '#afinar' ? S.volver || 'mes' : 'afinar'; },
+  'af-filtro': async v => { await afNota(); S.af.filtro = v; if (v === 'pend' && !S.af.pend.has(S.af.id)) S.af.id = null; pintar(); $('#af-lista').scrollTop = 0; app.querySelector('.af-fila[aria-current=true]')?.scrollIntoView({ block: 'nearest' }); },
+  'af-ir': afIr,
+  'af-listo': () => afListo(true),
+  'af-nose': () => afListo(false),
+  'af-abrir': () => { S.af.abierto = true; pintar(); },
   async 'af-clase'(v) { await afCambiar(afActual(), { clase: v, manual: true }); pintar(); },
   async 'af-quitar'(v) { const m = afActual(), p = m.partes.filter((_, i) => i !== +v); await afCambiar(m, { partes: p.length ? p : null }); pintar(); },
   async iphone() {
