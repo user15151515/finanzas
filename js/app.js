@@ -142,7 +142,7 @@ function futuro(c) {
 function vEntrada() {
   return `<div class="entrada">${monedas(150, 200, 20)}<h1>Finanzas</h1><form id="entrar"><label class="campo">Correo<input id="correo" type="email" autocomplete="username" required></label>
     <label class="campo">Contraseña<input id="clave" type="password" autocomplete="current-password" minlength="8" required></label>
-    <button class="boton">Entrar</button><button class="boton claro" type="submit" value="crear">Crear cuenta</button></form></div>`;
+    <button class="boton">Entrar</button></form></div>`;
 }
 const vVacio = () => `<header><h1>Finanzas</h1><button class="ico" data-a="ajustes" aria-label="Ajustes">${ICO.ajustes}</button></header><div class="vacio">${monedas(200, 200)}<p>Sube tu extracto de Trade Republic</p><button class="boton" data-a="subir">Elegir PDF o CSV</button></div>`;
 
@@ -247,12 +247,10 @@ document.addEventListener('submit', e => {
     if (id === 'entrar') {
       const correo = v('#correo'), clave = $('#clave').value;
       try {
-        if (boton?.value === 'crear') {
-          const r = await db.crearCuenta(correo, clave);
-          if (!r.session) return avisar('Abre el enlace que te hemos enviado al correo y vuelve a entrar');
-        } else await db.entrar(correo, clave);
+        await db.entrar(correo, clave);
+        navigator.storage?.persist?.();
       } catch (x) {
-        throw new Error({ invalid_credentials: 'Correo o contraseña incorrectos', email_not_confirmed: 'Confirma antes el correo que te enviamos', user_already_exists: 'Esa cuenta ya existe. Pulsa Entrar', weak_password: 'Usa una contraseña más larga', over_email_send_rate_limit: 'Demasiados intentos. Prueba en una hora' }[x.code] || x.message);
+        throw new Error({ invalid_credentials: 'Correo o contraseña incorrectos', email_not_confirmed: 'Confirma antes el correo que te enviamos' }[x.code] || x.message);
       }
       await recargar();
     }
@@ -285,9 +283,10 @@ addEventListener('hashchange', () => { S.abierta = null; pintar(); });
 
 (async () => {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  const s = await db.sesion().catch(() => null);
-  if (!s) { app.innerHTML = vEntrada(); return; }
-  try { await recargar(); } catch (e) {
+  try {
+    if (!await db.sesion()) { app.innerHTML = vEntrada(); return; }
+    await recargar();
+  } catch (e) {
     console.error(e);
     app.innerHTML = '<div class="vacio"><p>No se han podido cargar tus datos</p><button class="boton" data-a="reintentar">Reintentar</button></div>';
   }

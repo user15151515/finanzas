@@ -2,10 +2,13 @@
 const sb = window.supabase.createClient('https://hpmniynadvrvecxvfctc.supabase.co', 'sb_publishable_tE8Mocv_FKXJHRvDxWHSQA_mt2Q3Fz5');
 const ok = ({ data, error }) => { if (error) throw error; return data; };
 
-export const sesion = async () => (await sb.auth.getSession()).data.session;
+// Si falla la red al renovar, la sesión sigue guardada: se avisa en vez de pedir la contraseña.
+export async function sesion() {
+  const { data, error } = await sb.auth.getSession();
+  if (!data.session && error && Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k))) throw error;
+  return data.session;
+}
 export const entrar = async (email, password) => ok(await sb.auth.signInWithPassword({ email, password }));
-export const crearCuenta = async (email, password) =>
-  ok(await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }));
 export const salir = () => sb.auth.signOut();
 
 export async function cargar() {

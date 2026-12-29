@@ -36,3 +36,12 @@ grant select, insert, update, delete on public.movimientos, public.viajes, publi
 create function public.ping() returns integer language sql stable security invoker set search_path = '' as 'select 1';
 revoke all on function public.ping() from public;
 grant execute on function public.ping() to anon, authenticated;
+-- App de una sola persona: con una cuenta creada, el registro queda cerrado.
+create schema if not exists private;
+create function private.una_sola_cuenta() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from auth.users) then raise exception 'Registro cerrado'; end if;
+  return new;
+end $$;
+revoke all on function private.una_sola_cuenta() from public, anon, authenticated;
+create trigger una_sola_cuenta before insert on auth.users for each row execute function private.una_sola_cuenta();
