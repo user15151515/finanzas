@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.35';
-import { leerArchivo } from './importar.js?v=2026-12-29.35';
-import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.35';
-import { VERSION } from './version.js?v=2026-12-29.35';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, mayores, NO_CUENTA, sitio } from './calculo.js?v=2026-12-29.35';
+import * as db from './db.js?v=2026-12-29.36';
+import { leerArchivo } from './importar.js?v=2026-12-29.36';
+import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.36';
+import { VERSION } from './version.js?v=2026-12-29.36';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, mayores, NO_CUENTA, sitio } from './calculo.js?v=2026-12-29.36';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -134,7 +134,8 @@ function vMeses() {
   const ms = mesesEntre(primerMes(), hoy().slice(0, 7)).filter(dentro).map(m => resumen(S.ef, S.aj, m)).filter(r => r.movs.length);
   const suma = k => ms.reduce((s, r) => s + r[k], 0), k = S.ver;
   const abs = ms.map(r => Math.abs(r[k])).sort((a, b) => a - b), tope = Math.max(50, Math.min(abs.at(-1) || 0, (abs[Math.floor(abs.length / 2)] || 0) * 4));
-  const cual = opciones('historia', [['ano', 'Año'], ['todo', 'Todo']], todo ? 'todo' : 'ano');
+  // Con un solo año, "Todo" diría lo mismo.
+  const cual = primerMes().slice(0, 4) < hoy().slice(0, 4) ? opciones('historia', [['ano', 'Año'], ['todo', 'Todo']], todo ? 'todo' : 'ano') : '';
   const movs = ms.flatMap(r => r.movs).filter(m => k === 'total' || (k === 'dia' ? m.clase === 'dia' : APARTE.has(m.clase)));
   return `${todo ? `<header><h1>Todo</h1>${cual}${acciones()}</header>` : cabAno(cual)}<div class="tres">${[['dia', 'Cotidiano'], ['aparte', 'Excepcional'], ['total', 'Total']].map(([id, t]) => `<button data-a="ver" data-v="${id}" aria-pressed="${id === k}"><span>${t}</span><b class="${suma(id) < 0 ? 'menos' : 'mas'}">${signo(suma(id), 0)}</b></button>`).join('')}</div>
     <ul class="meses">${ms.map(r => `<li><button data-a="ir" data-v="${r.mes}"><span>${nombreMes(r.mes, 'short')}${todo && r.mes.slice(0, 4) !== hoy().slice(0, 4) ? ` ${r.mes.slice(2, 4)}` : ''}</span><span class="eje"><i class="${r[k] < 0 ? 'p' : 'm'} ${Math.abs(r[k]) > tope ? 'corta' : ''}" style="width:${Math.min(1, Math.abs(r[k]) / tope) * 50}%"></i></span><span class="${r[k] < 0 ? 'menos' : 'mas'}">${signo(r[k], 0)}</span></button></li>`).join('')}</ul>${grandes(movs)}`;
@@ -219,7 +220,7 @@ function resumenLinea() {
     <p class="linea2"><span>Tendencia</span><span>${signo(t.mes, 0)} al mes</span></p><p class="linea2"><span>Intereses</span><span>${signo(interes, 0)}</span></p>`;
 }
 function marcarDia(i, tocado = false) {
-  const { l, X, Y } = S.linea, p = l[i], c = p.valor - l[0].valor;
+  const { l, X, Y } = S.linea, p = l[i], c = p.valor - l[0].valor + delDia(l[0].fecha).reduce((s, m) => s + m.importe, 0);
   $('#p-total').innerHTML = `${eur(p.valor, 0)}<small>${i === l.length - 1 ? 'hoy' : fecha(p.fecha, { day: 'numeric', month: 'short', year: 'numeric' })}</small>`;
   $('#p-solo').textContent = `${signo(c, 0)} desde ${fecha(l[0].fecha, { month: 'long', year: 'numeric' })}`;
   const h = tocado ? `<div class="undia"><b>${fecha(p.fecha, { weekday: 'long', day: 'numeric', month: 'long' })}</b><button class="ico" data-a="linea-hoy" aria-label="Cerrar">${ICO.cerrar}</button></div><ul class="suave">${delDia(p.fecha).map(m => fila(m, 'suave')).join('') || '<li class="mut">Sin movimientos</li>'}</ul>` : resumenLinea();
