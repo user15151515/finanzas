@@ -13,11 +13,12 @@ const fecha = (f, o) => new Date(f + 'T12:00').toLocaleDateString('es-ES', o);
 const nombreMes = (m, largo = 'long') => fecha(m + '-01', { month: largo }).replace('.', '');
 const DEFECTO = { paga: 200, limites: [{ desde: '2000-01', valor: 200 }], categorias: {}, titular: '' };
 
-const S = { movs: [], aj: { ...DEFECTO }, mes: hoy().slice(0, 7), ano: hoy().slice(0, 4), abierta: null, ver: 'dia', periodo: 'mes', busca: '', irA: null };
+const S = { movs: [], aj: { ...DEFECTO }, mes: hoy().slice(0, 7), ano: hoy().slice(0, 4), abierta: null, ver: 'dia', periodo: 'mes', lado: 'gastos', busca: '', irA: null };
 
 const ICO = {
   izq: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', der: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
   ajustes: '<svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>',
+  lista: '<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>',
   cerrar: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
 
@@ -60,8 +61,8 @@ const monedas = (llenas, n) => `<div class="monedas" aria-hidden="true">${Array.
 const barraLimite = r => (r.queda < 0 ? '' : `<div class="limite"><span class="tira"><i style="width:${Math.max(0, r.gastado) / r.limite * 100}%"></i></span><p><span>${eur(r.gastado)} gastados</span><span>de ${eur(r.limite, 0)}</span></p></div>`);
 const partes = n => { const [e, d] = eur(Math.abs(n)).split(','); return `${e}<small>,${d}</small>`; };
 
-const etiqueta = m => (m.tipo === 'interes' ? '' : APARTE.has(m.clase) ? 'excepción' : { paga: 'paga', traspaso: 'entre mis cuentas', inversion: 'inversión' }[m.clase] || '');
-const fila = m => `<li><button class="fila ${m.clase === 'dia' ? '' : 'fueras'}" data-a="mov" data-v="${m.id}"><span>${esc(bonito(m.concepto))}${etiqueta(m) ? `<em>${etiqueta(m)}</em>` : ''}</span><span class="${m.clase === 'dia' && m.importe > 0 ? 'mas' : ''}">${m.importe > 0 ? '+' : ''}${eur(m.importe).replace('-', '')}</span></button></li>`;
+const etiqueta = m => (m.tipo === 'interes' ? '' : APARTE.has(m.clase) ? 'excepcional' : { paga: 'paga', traspaso: 'entre mis cuentas', inversion: 'inversión' }[m.clase] || '');
+const fila = (m, conDia) => `<li><button class="fila ${m.clase === 'dia' ? '' : 'fueras'}" data-a="mov" data-v="${m.id}"><span>${esc(bonito(m.concepto))}${conDia === true ? `<em>${fecha(m.fecha, { day: 'numeric', month: 'short' })}</em>` : ''}${etiqueta(m) ? `<em>${etiqueta(m)}</em>` : ''}</span><span class="${m.clase === 'dia' && m.importe > 0 ? 'mas' : ''}">${m.importe > 0 ? '+' : ''}${eur(m.importe).replace('-', '')}</span></button></li>`;
 const bonito = s => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s.*(-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : s);
 
 const opciones = (a, ops, sel) => `<div class="opciones">${ops.map(([k, t]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${k === sel}">${t}</button>`).join('')}</div>`;
@@ -70,26 +71,32 @@ const opciones = (a, ops, sel) => `<div class="opciones">${ops.map(([k, t]) => `
 function vMes() {
   const r = resumen(S.movs, S.aj, S.mes), actual = hoy().slice(0, 7), esHoy = S.mes === actual;
   const [y, m] = S.mes.split('-').map(Number), dias = new Date(y, m, 0).getDate(), dia = +hoy().slice(8), faltan = dias - dia + 1;
-  const previo = `${m === 1 ? y - 1 : y}-${String(m === 1 ? 12 : m - 1).padStart(2, '0')}`;
   const filas = [];
   if (esHoy && r.queda > 0) filas.push(faltan > 7 ? ['Por semana', eur(r.queda / faltan * 7, 0)] : ['Por día', eur(r.queda / faltan, 0)]);
   if (esHoy) filas.push(['Quedan', `${faltan} ${faltan === 1 ? 'día' : 'días'}`]);
-  if (previo >= primerMes()) {
-    const tope = `${previo}-${String(esHoy ? dia : 31).padStart(2, '0')}`;
-    filas.push([`${bonito(nombreMes(previo).toUpperCase())}${esHoy ? ` a día ${dia}` : ''}`, `${eur(agrupar(S.movs.filter(x => x.fecha.startsWith(previo) && x.fecha <= tope)).gastado, 0)} gastados`]);
-  }
   const pend = S.movs.filter(sugerida), p = pend[0];
   return `${cabMes()}<section class="ahora"><p class="mut">${r.queda < 0 ? 'te has pasado' : esHoy ? 'te quedan' : 'te sobraron'}</p>
     <p class="cifra ${r.queda < 0 ? 'menos' : ''}">${partes(r.queda)}</p>
     ${r.queda < 0 ? '' : `<span class="tira"><i style="width:${Math.min(1, Math.max(0, r.gastado) / r.limite) * 100}%"></i></span>`}
     <p class="de"><span>${eur(r.gastado)} gastados</span><span>de ${eur(r.limite, 0)}</span></p>
-    <dl>${filas.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>
+    ${filas.length ? `<dl>${filas.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>` : ''}
     ${p ? `<div class="pregunta"><div><button data-a="mov" data-v="${p.id}"><b>${esc(bonito(p.concepto))}</b><span>${signo(p.importe)}, ${fecha(p.fecha, { day: 'numeric', month: 'short' })}</span></button>${pend.length > 1 ? `<span class="mut">1 de ${pend.length}</span>` : ''}</div>
       <p>¿Es una excepción?</p><div class="dos"><button class="boton claro" data-a="excepcion" data-v="no" data-id="${p.id}">No, cuenta</button><button class="boton" data-a="excepcion" data-v="si" data-id="${p.id}">Sí</button></div></div>` : ''}
-    <div class="cuentas"><button class="fila" data-a="abrir" data-v="aparte" aria-expanded="${S.abierta === 'aparte'}"><span>Aparte</span><span>${signo(r.aparte)}</span></button>
-    ${S.abierta === 'aparte' ? `<ul class="dentro">${r.movsAparte.map(fila).join('') || '<li class="mut">Nada este mes</li>'}</ul>` : ''}
+    <div class="cuentas"><button class="fila" data-a="abrir" data-v="aparte" aria-expanded="${S.abierta === 'aparte'}"><span>Excepcional</span><span>${signo(r.aparte)}</span></button>
+    ${S.abierta === 'aparte' ? `<ul class="dentro">${r.movsAparte.map(m => fila(m)).join('') || '<li class="mut">Nada este mes</li>'}</ul>` : ''}
     <div class="fila fuerte"><span>Total del mes</span><span class="${r.total < 0 ? 'menos' : 'mas'}">${signo(r.total)}</span></div></div>
-    <button class="boton claro ancho" data-a="movimientos">Ver movimientos</button></section>`;
+    <button class="boton claro ancho" data-a="desglose">Ver gastos e ingresos</button></section>
+    <button class="burbuja" data-a="movimientos" aria-label="Todos los movimientos">${ICO.lista}</button>`;
+}
+
+// Todo lo que entró o salió en el mes, de mayor a menor. Mover dinero entre cuentas propias no es ninguna de las dos cosas.
+function vDesglose() {
+  const l = S.movs.filter(m => m.fecha.startsWith(S.mes) && m.clase !== 'traspaso' && m.clase !== 'inversion');
+  const de = k => l.filter(m => (k === 'gastos' ? m.importe < 0 : m.importe > 0)).sort((a, b) => Math.abs(b.importe) - Math.abs(a.importe));
+  const total = k => Math.abs(de(k).reduce((s, m) => s + m.importe, 0));
+  return `<header><h1 class="may">${nombreMes(S.mes)}</h1><button class="ico" data-a="volver" aria-label="Cerrar">${ICO.cerrar}</button></header>
+    <div class="tres dosc">${[['gastos', 'Gastos'], ['ingresos', 'Ingresos']].map(([k, t]) => `<button data-a="lado" data-v="${k}" aria-pressed="${k === S.lado}"><span>${t}</span><b>${eur(total(k))}</b></button>`).join('')}</div>
+    <ul class="orden">${de(S.lado).map(m => fila(m, true)).join('') || '<li class="mut">Nada este mes</li>'}</ul>`;
 }
 
 function vMovimientos() {
@@ -108,10 +115,10 @@ function listado() {
 }
 
 function vMeses() {
-  const ms = mesesEntre(primerMes(), hoy().slice(0, 7)).filter(m => m.startsWith(S.ano)).map(m => resumen(S.movs, S.aj, m)).filter(r => r.movs.length).reverse();
+  const ms = mesesEntre(primerMes(), hoy().slice(0, 7)).filter(m => m.startsWith(S.ano)).map(m => resumen(S.movs, S.aj, m)).filter(r => r.movs.length);
   const suma = k => ms.reduce((s, r) => s + r[k], 0), k = S.ver;
   const abs = ms.map(r => Math.abs(r[k])).sort((a, b) => a - b), tope = Math.max(50, Math.min(abs.at(-1) || 0, (abs[Math.floor(abs.length / 2)] || 0) * 4));
-  return `${cabAno()}<div class="tres">${[['dia', 'Día a día'], ['aparte', 'Aparte'], ['total', 'Total']].map(([id, t]) => `<button data-a="ver" data-v="${id}" aria-pressed="${id === k}"><span>${t}</span><b class="${suma(id) < 0 ? 'menos' : 'mas'}">${signo(suma(id), 0)}</b></button>`).join('')}</div>
+  return `${cabAno()}<div class="tres">${[['dia', 'Día a día'], ['aparte', 'Excepcional'], ['total', 'Total']].map(([id, t]) => `<button data-a="ver" data-v="${id}" aria-pressed="${id === k}"><span>${t}</span><b class="${suma(id) < 0 ? 'menos' : 'mas'}">${signo(suma(id), 0)}</b></button>`).join('')}</div>
     <ul class="meses">${ms.map(r => `<li><button data-a="ir" data-v="${r.mes}"><span>${nombreMes(r.mes, 'short')}</span><span class="eje"><i class="${r[k] < 0 ? 'p' : 'm'} ${Math.abs(r[k]) > tope ? 'corta' : ''}" style="width:${Math.min(1, Math.abs(r[k]) / tope) * 50}%"></i></span><span class="${r[k] < 0 ? 'menos' : 'mas'}">${signo(r[k], 0)}</span></button></li>`).join('')}</ul>`;
 }
 
@@ -163,8 +170,8 @@ function vAjustes() {
     <button class="linea" data-a="salir">Cerrar sesión</button><p class="mut centro">versión ${VERSION}</p></div>`;
 }
 
-const SUELTAS = ['ajustes', 'movimientos'];
-const VISTAS = { ajustes: vAjustes, movimientos: vMovimientos, mes: vMes, meses: vMeses, gastos: vGastos, crece: vCrece };
+const SUELTAS = ['ajustes', 'movimientos', 'desglose'];
+const VISTAS = { ajustes: vAjustes, movimientos: vMovimientos, desglose: vDesglose, mes: vMes, meses: vMeses, gastos: vGastos, crece: vCrece };
 let vistaPrevia;
 function pintar() {
   const v = VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : 'mes';
@@ -233,6 +240,8 @@ const ACC = {
   mov: hojaMov,
   ver: v => { S.ver = v; pintar(); },
   periodo: v => { S.periodo = v; S.abierta = null; if (v === 'ano') S.ano = S.mes.slice(0, 4); pintar(); },
+  desglose: () => { S.lado = 'gastos'; location.hash = 'desglose'; },
+  lado: v => { S.lado = v; pintar(); },
   movimientos: () => { S.busca = ''; S.irA = 'm-' + S.mes; location.hash = 'movimientos'; },
   async excepcion(v, b) {
     const m = S.movs.find(x => x.id === b.dataset.id), c = { clase: v === 'si' ? 'fuera' : 'dia', manual: true };
@@ -307,6 +316,12 @@ document.addEventListener('input', e => {
   const x = $('.torre').scrollLeft;
   $('#futuro').innerHTML = futuro(c); $('.torre').scrollLeft = x;
   clearTimeout(relojCrece); relojCrece = setTimeout(() => intentar(() => guardarAj({ crece: c })), 800);
+});
+// Pulsar Mes estando ya en Mes lleva al mes actual.
+nav.addEventListener('click', e => {
+  if (e.target.hash !== '#mes' || vistaPrevia !== 'mes') return;
+  e.preventDefault();
+  S.mes = hoy().slice(0, 7); S.abierta = null; pintar(); scrollTo({ top: 0 });
 });
 addEventListener('hashchange', () => { S.abierta = null; pintar(); });
 

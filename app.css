@@ -82,7 +82,10 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .pregunta{margin-top:24px;padding:16px;border-radius:16px;background:var(--soft)}
 .pregunta>div:first-child{display:flex;justify-content:space-between;gap:12px;font-size:14px}.pregunta button b,.pregunta button span{display:block}.pregunta button b{font-size:17px;font-weight:600}
 .pregunta>p{margin:12px 0 10px;font-weight:500}.pregunta .claro{background:var(--bg)}
-.ahora .ancho{width:100%}
+.ahora .ancho{width:calc(100% - 66px)}.ahora{padding-bottom:64px}
+.burbuja{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 72px);z-index:3;width:54px;height:54px;display:grid;place-items:center;border-radius:50%;background:var(--ink);color:var(--bg)}
+.burbuja svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.may::first-letter{text-transform:uppercase}.orden{max-width:640px}
 
 .buscar{display:grid;grid-template-columns:1fr auto;gap:8px;position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0 10px}
 .buscar input{height:46px;border:0;border-radius:12px;background:var(--soft);padding:0 14px;font-size:16px;width:100%;appearance:none;-webkit-appearance:none}
@@ -96,6 +99,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .opciones button{min-height:38px;border-radius:9px;text-align:center;color:var(--mut)}.opciones [aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:600}
 .tres{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:18px}
 .tres button{padding:10px 12px;border-radius:14px;font-size:14px;color:var(--mut)}.tres b{display:block;font-size:clamp(18px,5.4vw,24px);line-height:1.2;white-space:nowrap}
+.tres.dosc{grid-template-columns:1fr 1fr}
 .tres [aria-pressed=true]{background:var(--soft);color:var(--ink)}
 
 .torre{display:flex;gap:4px;height:230px;margin:6px 0 22px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.torre::-webkit-scrollbar{display:none}
@@ -136,7 +140,7 @@ label.campo input{width:100%;min-height:48px;border:1px solid var(--line);border
 
 @media(min-width:860px){
   main{max-width:960px;padding:86px 32px 48px}
-  .buscar{top:57px}.cabmes{scroll-margin-top:120px}.meses{max-width:640px}.tres{max-width:640px}
+  .ahora .ancho{width:100%}.burbuja{right:32px;bottom:32px}.buscar{top:57px}.cabmes{scroll-margin-top:120px}.meses{max-width:640px}.tres{max-width:640px}
   nav{inset:0 0 auto;z-index:4;border-top:0;border-bottom:1px solid var(--line);justify-content:center;padding:0}
   nav a[aria-current]::before{top:8px}
   .par{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:start}
