@@ -39,7 +39,8 @@ export function categoriaDe(m, aprendidas = {}) {
   if (m.tipo === 'banco') return m.importe > 0 ? 'amigos' : 'otros';
   if (m.tipo !== 'tarjeta') return null;
   const n = norma(m.concepto);
-  if (aprendidas[n]) return aprendidas[n];
+  const a = aprendidas[n] || aprendidas[sitio(m.concepto)];
+  if (a) return a;
   return (PISTAS.find(([, re]) => re.test(n)) || ['otros'])[0];
 }
 

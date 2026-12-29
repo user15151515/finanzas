@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.22';
-import { leerArchivo } from './importar.js?v=2026-12-29.22';
-import { TAREAS, tareas, candidatos, neto, comercio, alrededor, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.22';
-import { VERSION } from './version.js?v=2026-12-29.22';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.22';
+import * as db from './db.js?v=2026-12-29.23';
+import { leerArchivo } from './importar.js?v=2026-12-29.23';
+import { TAREAS, tareas, candidatos, neto, comercio, alrededor, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.23';
+import { VERSION } from './version.js?v=2026-12-29.23';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.23';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -66,7 +66,9 @@ const barraLimite = r => (r.queda < 0 ? '' : `<div class="limite"><span class="t
 const partes = n => { const [e, d] = eur(Math.abs(n)).split(','); return `${e}<small>,${d}</small>`; };
 
 // El concepto que ella escribe manda sobre el nombre del banco.
-const nombre = m => m.nota || bonito(m.concepto);
+// Un sitio puede tener nombre propio para todas las veces: "Aleph 70" es "Copistería".
+const apodo = m => (m.tipo === 'tarjeta' && S.aj.nombres?.[sitio(m.concepto)]) || '';
+const nombre = m => m.nota || apodo(m) || bonito(m.concepto);
 const etiqueta = m => (m.tipo === 'interes' ? '' : m.clase === 'prestamo' ? 'préstamo' : APARTE.has(m.clase) ? 'excepcional' : { paga: 'paga', traspaso: 'entre mis cuentas', inversion: 'inversión' }[m.clase] || '');
 // Lo devuelto se llama solo: basta con poner nombre a la compra.
 const deQue = m => { const c = S.movs.find(x => x.id === m.va_con); return c ? `de ${nombre(c)}` : ''; };
@@ -113,7 +115,7 @@ function porImporte(t) {
 function listado() {
   const num = porImporte(S.busca);
   const q = norma(S.busca), hay = q || num;
-  const l = hay ? S.movs.filter(m => num?.(m) || q && (norma(m.concepto).includes(q) || norma(m.nota).includes(q))) : S.movs;
+  const l = hay ? S.movs.filter(m => num?.(m) || q && (norma(m.concepto).includes(q) || norma(m.nota || apodo(m)).includes(q))) : S.movs;
   let dia = '', mes = '';
   return `<ul>${l.map(m => {
     let h = '';
@@ -167,7 +169,7 @@ function vGastos() {
   const juntos = S.juntos ?? ano;
   const suelto = l => [...l].sort((a, b) => a.importe - b.importe).map(m => fila(m, true, true)).join('');
   const listado = movs => `<ul class="suave">${movs.length > 1 ? `<li class="modo"><button data-a="juntar">${juntos ? 'Separar' : 'Agrupar'}</button></li>` : ''}${juntos ? agruparSitios(movs).map(g => (g.movs.length === 1 ? suelto(g.movs)
-    : `<li><button class="fila" data-a="sitio" data-v="${esc(g.id)}" aria-expanded="${S.sitio === g.id}"><span>${esc(bonito(g.id))}<em>×${g.movs.length}</em></span><span class="${g.total > 0 ? 'entra' : 'sale'}">${signo(g.total)}</span></button>${S.sitio === g.id ? `<ul class="sub">${suelto(g.movs)}</ul>` : ''}</li>`)).join('') : suelto(movs)}</ul>`;
+    : `<li><button class="fila" data-a="sitio" data-v="${esc(g.id)}" aria-expanded="${S.sitio === g.id}"><span>${esc(apodo(g.movs[0]) || bonito(g.id))}<em>×${g.movs.length}</em></span><span class="${g.total > 0 ? 'entra' : 'sale'}">${signo(g.total)}</span></button>${S.sitio === g.id ? `<ul class="sub">${suelto(g.movs)}</ul>` : ''}</li>`)).join('') : suelto(movs)}</ul>`;
   const abre = (id, movs) => (S.abierta === id ? listado(movs) : '');
   const cual = opciones('periodo', [['mes', 'Mes'], ['ano', 'Año']], S.periodo);
   return `${ano ? cabAno(cual) : cabMes(cual)}<section class="gastos">
@@ -293,22 +295,21 @@ function fichaAfinar(m, t) {
   const compra = m.importe < 0 && m.tipo !== 'transferencia', suelto = m.importe < 0 && !compra, tarea = S.af.tarea;
   const reparto = suelto ? tarea === 'repartir' || tarea === 'marcado' || S.movs.some(x => x.va_con === m.id) || candidatos(m, S.movs).some(x => x.seguro) : compra && (tarea !== 'nombre' && tarea !== 'clasificar' || m.partes?.length || S.movs.some(x => x.va_con === m.id));
   return `<div class="af-cab"><h2>${esc(nombre(m))}</h2><b>${signo(m.importe)}</b></div>
-    <p class="mut">${fecha(m.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${[hora(m), m.nota && esc(bonito(m.concepto)), comercio(m)].filter(Boolean).map(x => `, ${x}`).join('')}</p>${m.mensaje ? `<p>«${esc(m.mensaje)}»</p>` : ''}
-    <input id="af-nota" data-id="${m.id}" maxlength="80" autocomplete="off" placeholder="¿Qué fue?" aria-label="Qué fue" value="${esc(m.nota || '')}">
+    <p class="mut">${fecha(m.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${[hora(m), nombre(m) !== bonito(m.concepto) && esc(bonito(m.concepto)), comercio(m)].filter(Boolean).map(x => `, ${x}`).join('')}</p>${m.mensaje ? `<p>«${esc(m.mensaje)}»</p>` : ''}
+    <input id="af-nota" data-id="${m.id}" maxlength="80" autocomplete="off" placeholder="¿Qué fue?" aria-label="Qué fue" value="${esc(m.nota || apodo(m))}">
+    ${m.tipo === 'tarjeta' ? `<label class="af-siempre"><input id="af-siempre" type="checkbox" ${!m.nota && (apodo(m) || S.af.tarea === 'clasificar') ? 'checked' : ''}>Llamar así siempre a ${esc(bonito(m.concepto))}</label>` : ''}
     ${reparto ? repartoAfinar(m, t) : ''}
     ${compra || suelto ? `<div class="chips af-cats">${catsAfinar().map(([k, n], i) => `<button data-a="cat" data-v="${k}" aria-pressed="${k === (m.categoria || 'otros')}">${n}${TECLAS[i] ? `<kbd>${TECLAS[i]}</kbd>` : ''}</button>`).join('')}</div>` : ''}
     ${m.tipo === 'interes' ? '' : `<div class="chips af-clase">${[['dia', 'Cotidiano'], ['fuera', 'Excepcional'], ...(m.tipo === 'tarjeta' ? [] : [['prestamo', 'Préstamo'], ['traspaso', 'Entre mis cuentas']])].map(([k, n]) => `<button data-a="af-clase" data-v="${k}" aria-pressed="${k === (m.clase === 'regalo' ? 'fuera' : m.clase)}">${n}</button>`).join('')}</div>`}`;
 }
 function repartoAfinar(m, t) {
   const cs = candidatos(m, S.movs), ids = new Set(cs.map(x => x.m.id)), extra = buscarBizum(S.af.q, m, S.movs).filter(x => !ids.has(x.id)).map(x => ({ m: x }));
-  const mio = neto(m, S.movs), partes = m.partes || [], resto = Math.round((mio - partes.reduce((s, p) => s + p.importe, 0)) * 100) / 100;
+  const mio = neto(m, S.movs), partes = m.partes || [];
   const fila = ({ m: x }) => `<li><label><input type="checkbox" data-biz="${x.id}" ${x.va_con === m.id ? 'checked' : ''}><span>${esc(nombre(x))}${t.seguros.get(x.id) === m.id && !x.va_con ? '<em>encaja justo</em>' : ''}</span><span class="mut">${fecha(x.fecha, { day: 'numeric', month: 'short' })}</span><b>${eur(x.importe)}</b></label></li>`;
   return `<div class="af-rep"><p>¿Qué te devolvieron?</p><ul>${[...cs, ...extra].map(fila).join('')}</ul>
-    <input id="af-q" type="search" placeholder="Buscar otro por nombre o importe" aria-label="Buscar otro bizum" autocomplete="off" value="${esc(S.af.q)}">
+    <input id="af-q" type="search" placeholder="Buscar otro bizum" aria-label="Buscar otro bizum" autocomplete="off" value="${esc(S.af.q)}">
     <p class="af-mio"><span>Tuyo</span><b>${eur(mio)}</b></p>${mio < 0 ? '<p class="menos">Te han devuelto más de lo que costó</p>' : ''}
-    ${partes.length ? `<div class="af-parte"><span>${eur(resto)}</span><span>${CATEGORIAS[m.categoria || 'otros']}</span></div>` : ''}
-    ${partes.map((p, i) => `<div class="af-parte"><span>${eur(p.importe)}</span><span>${CATEGORIAS[p.categoria]}</span><button class="ico" data-a="af-quitar" data-v="${i}" aria-label="Quitar">${ICO.cerrar}</button></div>`).join('')}
-    ${resto > 0 ? `<form id="af-parte"><span>Separar</span><input id="af-cuanto" inputmode="decimal" placeholder="0,00" aria-label="Importe" autocomplete="off" required><span>€ a</span><select id="af-cat" aria-label="Categoría">${catsAfinar().filter(([k]) => k !== m.categoria && k !== 'amigos').map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select><button>Añadir</button></form>` : ''}</div>`;
+    ${partes.map((p, i) => `<div class="af-parte"><span>${eur(p.importe)}</span><span>van a ${CATEGORIAS[p.categoria]}</span><button class="ico" data-a="af-quitar" data-v="${i}" aria-label="Quitar">${ICO.cerrar}</button></div>`).join('')}</div>`;
 }
 function contexto(m) {
   const cerca = alrededor(m, S.movs), otras = otrasVeces(m, S.movs).slice(0, 6), todo = [...cerca, m].sort((a, b) => b.fecha.localeCompare(a.fecha) || (a.momento && b.momento ? b.momento.localeCompare(a.momento) : b.orden - a.orden));
@@ -323,8 +324,16 @@ const afActual = () => S.movs.find(x => x.id === S.af.id);
 async function afCambiar(m, c) { await db.cambiar([m.id], c); Object.assign(m, c); }
 // El campo lleva apuntado de quién es: al cambiar de movimiento, el navegador puede avisar tarde.
 async function afNota(campo = $('#af-nota')) {
-  const m = campo && S.movs.find(x => x.id === campo.dataset.id), nota = campo?.value.trim() || null;
-  if (m && nota !== (m.nota || null)) { m.nota = nota; await db.cambiar([m.id], { nota }); }
+  const m = campo && S.movs.find(x => x.id === campo.dataset.id), texto = campo?.value.trim() || null;
+  if (!m) return;
+  const siempre = m.tipo === 'tarjeta' && campo.parentElement.querySelector('#af-siempre')?.checked, k = sitio(m.concepto), antes = apodo(m);
+  if (siempre && (texto || antes) && (texto || '') !== antes) {
+    const nombres = { ...S.aj.nombres };
+    if (texto) nombres[k] = texto; else delete nombres[k];
+    await guardarAj({ nombres });
+  }
+  const nota = siempre || texto === antes ? null : texto;
+  if (nota !== (m.nota || null)) { m.nota = nota; await db.cambiar([m.id], { nota }); }
 }
 // "Listo" y "No lo sé" lo quitan de esta tarea; "Luego" lo deja para otro rato.
 async function afSeguir(como) {
@@ -344,6 +353,13 @@ async function afSeguir(como) {
 }
 app.addEventListener('change', e => {
   if (e.target.id === 'af-nota') intentar(() => afNota(e.target));
+  // Al quitarlo, el nombre se queda solo en este y el sitio recupera el suyo.
+  if (e.target.id === 'af-siempre') intentar(async () => {
+    const m = afActual(), nota = $('#af-nota').value.trim() || null;
+    if (e.target.checked) return afNota();
+    if (apodo(m)) { const nombres = { ...S.aj.nombres }; delete nombres[sitio(m.concepto)]; await guardarAj({ nombres }); }
+    if (nota !== (m.nota || null)) await afCambiar(m, { nota });
+  });
   const biz = e.target.dataset.biz;
   if (biz) intentar(async () => {
     const x = S.movs.find(y => y.id === biz);
@@ -412,7 +428,7 @@ const conQuien = m => {
   if (c) return `<br>va con ${esc(nombre(c))}`;
   return S.movs.some(x => x.va_con === m.id) ? `<br>tuyo, ${eur(neto(m, S.movs))}` : '';
 };
-const ficha = m => `<div class="ficha"><span>${esc(nombre(m))}</span><b class="${m.importe > 0 ? 'mas' : ''}">${signo(m.importe)}</b></div><p>${fecha(m.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${hora(m) ? `, ${hora(m)}` : ''}${m.mensaje ? `<br>«${esc(m.mensaje)}»` : ''}${m.nota ? `<br>${esc(bonito(m.concepto))}` : ''}${conQuien(m)}</p>
+const ficha = m => `<div class="ficha"><span>${esc(nombre(m))}</span><b class="${m.importe > 0 ? 'mas' : ''}">${signo(m.importe)}</b></div><p>${fecha(m.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${hora(m) ? `, ${hora(m)}` : ''}${m.mensaje ? `<br>«${esc(m.mensaje)}»` : ''}${nombre(m) !== bonito(m.concepto) ? `<br>${esc(bonito(m.concepto))}` : ''}${conQuien(m)}</p>
   <form id="concepto"><input id="nota" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="¿Qué fue?" aria-label="Concepto" value="${esc(m.nota || '')}"></form>`;
 
 function hojaMov(id) {
@@ -534,13 +550,13 @@ const ACC = {
     m.afinar = afinar; pintar(); hojaMov(m.id);
   },
   async cat(v) {
-    const m = S.movs.find(x => x.id === (hoja.open ? hoja.dataset.mov : S.af.id)), k = norma(m.concepto);
+    const m = S.movs.find(x => x.id === (hoja.open ? hoja.dataset.mov : S.af.id)), k = sitio(m.concepto);
     // Lo que no tiene nombre se clasifica de uno en uno.
     if (m.tipo !== 'tarjeta') { await db.cambiar([m.id], { categoria: v }); m.categoria = v; pintar(); return hoja.open && hojaMov(m.id); }
-    const iguales = S.movs.filter(x => x.tipo === 'tarjeta' && norma(x.concepto) === k);
+    const iguales = S.movs.filter(x => x.tipo === 'tarjeta' && sitio(x.concepto) === k);
     await db.cambiar(iguales.map(x => x.id), { categoria: v });
     if (!(m.revisado || []).includes('revisar')) { const revisado = [...(m.revisado || []), 'revisar']; await db.cambiar([m.id], { revisado }); m.revisado = revisado; }
-    await guardarAj({ categorias: { ...S.aj.categorias, [k]: v } });
+    await guardarAj({ categorias: { ...S.aj.categorias, [k]: v, [norma(m.concepto)]: v } });
     iguales.forEach(x => (x.categoria = v)); pintar(); if (hoja.open) hojaMov(m.id);
     if (iguales.length > 1) avisar(`Cambiado en ${iguales.length} movimientos`);
   },
@@ -588,13 +604,6 @@ document.addEventListener('click', e => {
 document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'concepto') { $('#nota').blur(); hoja.close(); return; }
-  if (e.target.id === 'af-parte') return intentar(async () => {
-    const m = afActual(), n = Math.round(parseFloat($('#af-cuanto').value.replace(/[€\s]/g, '').replace(',', '.')) * 100) / 100, p = m.partes || [];
-    const hay = Math.round((neto(m, S.movs) - p.reduce((s, x) => s + x.importe, 0)) * 100) / 100;
-    if (!(n > 0)) throw new Error('Escribe un importe');
-    if (n > hay) throw new Error(`Solo quedan ${eur(hay)}`);
-    await afCambiar(m, { partes: [...p, { categoria: $('#af-cat').value, importe: n }] }); pintar();
-  });
   const id = e.target.id, v = s => $(s).value.trim(), boton = e.submitter;
   if (boton) boton.disabled = true;
   intentar(async () => {
