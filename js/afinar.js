@@ -1,5 +1,5 @@
 // Qué conviene repasar y cómo se reparte una compra. Sin acceso a la red ni a la página.
-import { norma, sitio } from './calculo.js?v=2026-12-29.36';
+import { norma, sitio } from './calculo.js?v=2026-12-30.1';
 
 const c = n => Math.round(n * 100);
 const dias = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);

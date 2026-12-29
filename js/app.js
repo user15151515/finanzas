@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.36';
-import { leerArchivo } from './importar.js?v=2026-12-29.36';
-import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.36';
-import { VERSION } from './version.js?v=2026-12-29.36';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, mayores, NO_CUENTA, sitio } from './calculo.js?v=2026-12-29.36';
+import * as db from './db.js?v=2026-12-30.1';
+import { leerArchivo } from './importar.js?v=2026-12-30.1';
+import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-30.1';
+import { VERSION } from './version.js?v=2026-12-30.1';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, mayores, NO_CUENTA, sitio } from './calculo.js?v=2026-12-30.1';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -198,6 +198,9 @@ function vGastos() {
 
 const cfgCrece = () => ({ capital: Math.max(0, Math.round(S.movs.reduce((s, m) => s + m.importe, 0))), mensual: 50, interes: 2.75, anos: 10, neto: true, ...S.aj.crece });
 const mediaMes = () => Math.max(0, Math.round(mediaGuardada(S.movs, primerMes() + '-01', hoy())));
+// Lo de hoy: el mismo saldo que enseña "Hasta hoy", lo que guarda de media y el interés de Trade Republic.
+const deHoy = () => ({ capital: Math.round(evolucion(S.movs, S.aj, S.aj.desde || primerMes() + '-01', hoy()).at(-1).valor), mensual: mediaMes(), interes: 2.75 });
+const esDeHoy = c => Object.entries(deHoy()).every(([k, v]) => c[k] === v);
 
 function vHastaHoy() {
   const l = evolucion(S.movs, S.aj, S.aj.desde || primerMes() + '-01', hoy());
@@ -240,8 +243,9 @@ function vCrece() {
   const c = cfgCrece();
   const regla = (id, t, u, min, max, paso) => `<div class="regla"><label for="n-${id}">${t}</label><div data-u="${u}"><input id="n-${id}" data-c="${id}" type="number" inputmode="decimal" min="0" step="any" value="${c[id]}"></div><input type="range" aria-label="${t}" data-c="${id}" min="${min}" max="${max}" step="${paso}" value="${c[id]}"></div>`;
   return `<header><h1>Crece</h1>${cual}${acciones()}</header><div class="par ancha"><section id="futuro">${futuro(c)}</section><section>
-    ${regla('capital', 'Tengo', '€', 0, 20000, 50)}${regla('mensual', 'Guardo al mes', '€', 0, 500, 5)}<button class="media-btn" data-a="media" ${c.mensual === mediaMes() ? 'disabled' : ''}>${c.mensual === mediaMes() ? 'es tu media' : `usar mi media, ${mediaMes()} €`}</button>${regla('interes', 'Interés', '%', 0, 8, .05)}${regla('anos', 'Años', '', 1, 40, 1)}
-    <label class="marca"><input id="neto" type="checkbox" ${c.neto ? 'checked' : ''}>Quitar el 19 % que retiene el banco</label></section></div>`;
+    ${regla('capital', 'Tengo', '€', 0, 20000, 50)}${regla('mensual', 'Guardo al mes', '€', 0, 500, 5)}${regla('interes', 'Interés', '%', 0, 8, .05)}${regla('anos', 'Años', '', 1, 40, 1)}
+    <label class="marca"><input id="neto" type="checkbox" ${c.neto ? 'checked' : ''}>Quitar el 19 % que retiene el banco</label>
+    <button class="boton claro ancho" id="de-hoy" data-a="de-hoy" ${esDeHoy(c) ? 'disabled' : ''}>Usar actual</button></section></div>`;
 }
 function futuro(c) {
   const p = crecer(c), max = Math.max(1, p.at(-1).total);
@@ -575,7 +579,7 @@ const ACC = {
   momento: v => marcarDia(+v, true),
   'linea-hoy': () => marcarDia(S.linea.l.length - 1),
   tramo: v => { S.tramo = v; pintar(); },
-  media: () => { const c = { ...cfgCrece(), mensual: mediaMes() }; S.aj.crece = c; pintar(); return guardarAj({ crece: c }); },
+  'de-hoy': () => { const c = { ...cfgCrece(), ...deHoy() }; S.aj.crece = c; pintar(); return guardarAj({ crece: c }); },
   todas: () => { S.todas = !S.todas; pintar(); },
   tipo: v => { S.tipo = v; S.abierta = S.trozo = null; S.todas = false; pintar(); },
   movimientos: () => { S.busca = ''; S.irA = 'm-' + S.mes; location.hash = 'movimientos'; },
@@ -708,8 +712,7 @@ document.addEventListener('input', e => {
   S.aj.crece = c;
   if (k) app.querySelectorAll(`[data-c="${k}"]`).forEach(x => { if (x !== e.target) x.value = c[k]; });
   pintarFuturo(c);
-  const mb = $('.media-btn'), es = c.mensual === mediaMes();
-  mb.disabled = es; mb.textContent = es ? 'es tu media' : `usar mi media, ${mediaMes()} €`;
+  $('#de-hoy').disabled = esDeHoy(c);
   clearTimeout(relojCrece); relojCrece = setTimeout(() => intentar(() => guardarAj({ crece: c })), 800);
 });
 // Pulsar Mes, Año o Gastos estando ya ahí lleva al mes o al año actual.

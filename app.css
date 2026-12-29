@@ -116,7 +116,6 @@ header .opciones{margin-right:2px}.opciones{display:flex;padding:2px;border-radi
 .queso{position:relative;max-width:300px;margin:26px auto;cursor:pointer}.queso svg{display:block;width:100%;transform:rotate(-90deg)}.queso circle{transition:stroke-width .15s}
 .queso p{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;text-align:center;pointer-events:none;line-height:1.25}.queso b{font-size:38px;line-height:1.1;letter-spacing:-.02em}
 .modo{text-align:right}.modo button{min-height:36px;font-size:14px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}.sub{padding-left:16px}
-.media-btn{min-height:36px;margin-top:-6px;font-size:14px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}.media-btn:disabled{text-decoration:none;cursor:default}
 .linea-dinero{position:relative;height:260px;margin-top:14px;touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none}.linea-dinero svg{width:100%;height:100%;display:block;overflow:visible}
 .trazo{fill:none;stroke:var(--ink);stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}.tend{fill:none;stroke:var(--mut);stroke-width:1.5;stroke-dasharray:5 5;vector-effect:non-scaling-stroke}.momentos{padding:18px 0 14px}.undia{display:flex;justify-content:space-between;align-items:center;margin:14px -10px 0 0}.undia b{font-weight:600}.undia b::first-letter{text-transform:uppercase}.undia b{display:block}
 .fondo{fill:var(--oro);opacity:.22}
@@ -216,3 +215,4 @@ a.ico{color:inherit}header>.ico:last-child{margin-right:-10px}
   #af-izq,.af-izq #af-busca{position:sticky;top:0;z-index:2}.af-fila{min-height:44px}.ico[aria-pressed=true]{background:var(--soft);border-radius:12px}}
 .grandes{max-width:640px;margin-top:26px}.grandes .balance{border-top:0;padding:8px 0 0}.grandes .balance i{margin-bottom:8px}.grandes .suave{margin-bottom:18px}
 .meses button>span:first-child{white-space:nowrap}
+#de-hoy{margin-top:18px}#de-hoy:disabled{opacity:.45}
