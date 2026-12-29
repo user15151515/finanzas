@@ -35,3 +35,16 @@ export async function guardarAjustes(datos) {
   const { user } = await sesion();
   ok(await sb.from('ajustes').upsert({ user_id: user.id, datos }));
 }
+
+// Conexión automática. Las claves del banco viven en Supabase y nunca llegan aquí.
+export async function banco(accion) {
+  const { data, error } = await sb.functions.invoke('banco', { body: { accion } });
+  if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message);
+  return data;
+}
+export async function claveIphone() {
+  const hay = ok(await sb.from('iphone_clave').select('clave').maybeSingle());
+  if (hay) return hay.clave;
+  const { user } = await sesion();
+  return ok(await sb.from('iphone_clave').insert({ user_id: user.id }).select('clave').single()).clave;
+}
