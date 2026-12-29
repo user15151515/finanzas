@@ -1,7 +1,7 @@
-import * as db from './db.js';
-import { leerArchivo } from './importar.js';
-import { VERSION } from './version.js';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe } from './calculo.js';
+import * as db from './db.js?v=2026-12-29.8';
+import { leerArchivo } from './importar.js?v=2026-12-29.8';
+import { VERSION } from './version.js?v=2026-12-29.8';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe } from './calculo.js?v=2026-12-29.8';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -141,7 +141,7 @@ function futuro(c) {
   const solo = antes ? `Solo ese año: ${signo(f.puesto - antes.puesto, 0)} tuyos y ${signo(f.total - f.puesto - antes.total + antes.puesto, 0)} de interés` : '';
   return `<p class="total">${eur(f.total, 0)}${n === null ? '' : `<small>${n ? `año ${n}` : 'hoy'}</small>`}</p><div class="reparto"><div><span style="--c:var(--ink)">pones tú</span><b>${eur(f.puesto, 0)}</b></div><div><span style="--c:var(--oro)">interés</span><b>${signo(f.total - f.puesto, 0)}</b></div></div>
     <p class="solo">${solo}</p>
-    <div class="torre ${n === null ? '' : 'elegida'}">${p.map((x, i) => `<button data-a="ano-crece" data-v="${i}" aria-pressed="${i === n}"><b>${eur(x.total, 0).replace(' €', '')}</b><i style="height:calc((100% - 46px) * ${(x.total / max).toFixed(4)})"><u style="height:${(1 - x.puesto / Math.max(1, x.total)) * 100}%"></u></i><span>${i ? `año ${i}` : 'hoy'}</span></button>`).join('')}</div>`;
+    <div class="torre ${n === null ? '' : 'elegida'}">${p.map((x, i) => `<button data-a="ano-crece" data-v="${i}" aria-pressed="${i === n}"><b>${eur(x.total, 0).replace(' €', '')}</b><i style="height:calc(var(--alto) * ${(x.total / max).toFixed(4)})"><u style="height:${(1 - x.puesto / Math.max(1, x.total)) * 100}%"></u></i><span>${i ? `año ${i}` : 'hoy'}</span></button>`).join('')}</div>`;
 }
 function pintarFuturo(c) {
   const x = $('.torre').scrollLeft;
@@ -335,9 +335,11 @@ addEventListener('hashchange', () => {
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 /* Versión nueva: se mira al abrir, al volver a la app y cada diez minutos */
+let versionNueva;
 async function mirarVersion() {
   try {
     const t = await (await fetch('js/version.js?t=' + Date.now(), { cache: 'no-store' })).text(), v = t.match(/'([^']+)'/)?.[1];
+    versionNueva = v;
     $('#nueva').hidden = !v || v === VERSION;
   } catch { /* sin conexión */ }
 }
@@ -347,7 +349,7 @@ $('#nueva').addEventListener('click', async () => {
     for (const k of await caches.keys()) if (k.startsWith('finanzas-')) await caches.delete(k);
     await (await navigator.serviceWorker?.getRegistration())?.update();
   } catch { /* se recarga igualmente */ }
-  location.reload();
+  location.replace(`${location.pathname}?v=${encodeURIComponent(versionNueva)}${location.hash}`);
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) mirarVersion(); });
 setInterval(mirarVersion, 600000);

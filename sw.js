@@ -1,5 +1,5 @@
 // Guarda la app (nunca los datos) para que abra al instante. Primero la red, luego la copia.
-const COPIA = 'finanzas-7';
+const COPIA = 'finanzas-2026-12-29.8';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('finanzas-') && x !== COPIA).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
@@ -9,5 +9,5 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(url.href, { cache: 'no-cache' }).then(r => {
     if (r.ok) { const c = r.clone(); e.waitUntil(caches.open(COPIA).then(x => x.put(e.request, c))); }
     return r;
-  }).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || Response.error()));
+  }).catch(async () => (await caches.match(e.request)) || (await caches.match(e.request, { ignoreSearch: true })) || Response.error()));
 });
