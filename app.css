@@ -113,6 +113,16 @@ header .opciones{margin-right:2px}.opciones{display:flex;padding:2px;border-radi
 .torre b{font-weight:600;padding-bottom:3px}.torre span{color:var(--mut);padding-top:5px;white-space:nowrap}
 .torre i{display:block;flex:none;width:100%;background:var(--ink);border-radius:5px;overflow:hidden}.torre u{display:block;background:var(--oro)}
 
+.tres.conq{grid-template-columns:1fr 1fr 44px;align-items:center}.tres .ico{padding:0;color:var(--mut)}
+.queso{position:relative;max-width:300px;margin:26px auto;cursor:pointer}.queso svg{display:block;width:100%;transform:rotate(-90deg)}.queso circle{transition:stroke-width .15s}
+.queso p{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;text-align:center;pointer-events:none;line-height:1.25}.queso b{font-size:38px;line-height:1.1;letter-spacing:-.02em}
+.modo{text-align:right}.modo button{min-height:36px;font-size:14px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}.sub{padding-left:16px}
+.media-btn{min-height:36px;margin-top:-6px;font-size:14px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}.media-btn:disabled{text-decoration:none;cursor:default}
+.linea-dinero{position:relative;height:260px;margin-top:14px;touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none}.linea-dinero svg{width:100%;height:100%;display:block;overflow:visible}
+.trazo{fill:none;stroke:var(--ink);stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}.fondo{fill:var(--oro);opacity:.22}
+#punto{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--oro);border:3px solid var(--ink);pointer-events:none}
+.meses-eje{position:relative;height:24px;font-size:13px;color:var(--mut);margin-top:6px}.meses-eje span{position:absolute}
+
 nav{position:fixed;inset:auto 0 0;display:flex;justify-content:center;background:var(--bg);border-top:1px solid var(--line);padding:0 10px env(safe-area-inset-bottom)}
 nav a{flex:1;max-width:120px;min-height:56px;display:grid;place-items:center;color:var(--mut);text-decoration:none;font-weight:500;position:relative}
 nav a[aria-current]{color:var(--ink);font-weight:700}

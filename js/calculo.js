@@ -135,3 +135,33 @@ export function separarNuevos(hay, llega) {
   nuevos.push(...resto);
   return { nuevos, enlazar };
 }
+
+// Dinero propio día a día. Mover dinero entre cuentas propias no cuenta: "base" es lo que ya tenía.
+export function evolucion(movs, aj, desde, hasta) {
+  const fuera = m => m.clase === 'traspaso' || m.clase === 'inversion';
+  let v = (aj.base ?? movs.filter(fuera).reduce((s, m) => s + m.importe, 0));
+  const dias = {};
+  for (const m of movs) if (!fuera(m)) { if (m.fecha < desde) v += m.importe; else dias[m.fecha] = (dias[m.fecha] || 0) + m.importe; }
+  const r = [];
+  for (const d = new Date(desde + 'T12:00Z'); ; d.setUTCDate(d.getUTCDate() + 1)) {
+    const f = d.toISOString().slice(0, 10);
+    if (f > hasta) return r;
+    r.push({ fecha: f, valor: v += dias[f] || 0 });
+  }
+}
+
+// Lo que queda de media al mes en el último año, sin contar préstamos.
+export function mediaGuardada(movs, desde, hoy) {
+  const d = new Date(hoy + 'T12:00Z'); d.setUTCDate(d.getUTCDate() - 364);
+  const ini = [d.toISOString().slice(0, 10), desde].sort().at(-1);
+  const meses = Math.max(1, (new Date(hoy) - new Date(ini)) / 86400000 / 30.44);
+  return movs.filter(m => m.fecha >= ini && !['traspaso', 'inversion', 'prestamo'].includes(m.clase)).reduce((s, m) => s + m.importe, 0) / meses;
+}
+
+// Un mismo sitio aunque el banco le añada códigos: "BOLT.EUO2602041035" es Bolt.
+export const sitio = c => norma(c).replace(/\b(?=\w*\d)\w+\b/g, '').replace(/ EU$/, '').replace(/ +/g, ' ').trim() || norma(c);
+export function agruparSitios(movs) {
+  const g = new Map();
+  for (const m of movs) { const k = sitio(m.concepto); g.has(k) ? g.get(k).push(m) : g.set(k, [m]); }
+  return [...g].map(([id, l]) => ({ id, movs: l, total: l.reduce((s, m) => s + m.importe, 0) })).sort((a, b) => a.total - b.total);
+}
