@@ -1,7 +1,7 @@
-import * as db from './db.js?v=2026-12-29.13';
-import { leerArchivo } from './importar.js?v=2026-12-29.13';
-import { VERSION } from './version.js?v=2026-12-29.13';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos } from './calculo.js?v=2026-12-29.13';
+import * as db from './db.js?v=2026-12-29.14';
+import { leerArchivo } from './importar.js?v=2026-12-29.14';
+import { VERSION } from './version.js?v=2026-12-29.14';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos } from './calculo.js?v=2026-12-29.14';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
