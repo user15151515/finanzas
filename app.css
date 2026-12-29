@@ -175,3 +175,5 @@ a.ico{color:inherit}header>.ico:last-child{margin-right:-10px}
 
 .propio{width:100%;min-height:44px;margin:4px 0 -10px;color:var(--mut)}
 .renovar{display:flex;justify-content:space-between;gap:12px;width:100%;padding:13px 16px;border-radius:14px;background:var(--soft);margin-bottom:14px;text-align:left}
+.refrescar{width:38px}.refrescar svg{width:20px;height:20px}
+.leyendo .refrescar svg{animation:gira .9s linear infinite}@keyframes gira{to{transform:rotate(1turn)}}

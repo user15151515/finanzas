@@ -1,7 +1,7 @@
-import * as db from './db.js?v=2026-12-29.17';
-import { leerArchivo } from './importar.js?v=2026-12-29.17';
-import { VERSION } from './version.js?v=2026-12-29.17';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar } from './calculo.js?v=2026-12-29.17';
+import * as db from './db.js?v=2026-12-29.18';
+import { leerArchivo } from './importar.js?v=2026-12-29.18';
+import { VERSION } from './version.js?v=2026-12-29.18';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar } from './calculo.js?v=2026-12-29.18';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -20,6 +20,7 @@ const ICO = {
   ajustes: '<svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>',
   lista: '<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>',
   queso: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V12l6 6"/></svg>', barras: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h11M4 17h6"/></svg>',
+  refrescar: '<svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9"/><path d="M19.5 4.5V9H15"/></svg>',
   cerrar: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
 
@@ -55,7 +56,7 @@ const cabMes = (extra = '') => {
   return `<header><div class="mes"><button class="ico" data-a="mes" data-v="-1" aria-label="Mes anterior" ${S.mes <= primerMes() ? 'disabled' : ''}>${ICO.izq}</button>
     <h1>${nombreMes(S.mes)}${otro ? ' ' + S.mes.slice(2, 4) : ''}</h1><button class="ico" data-a="mes" data-v="1" aria-label="Mes siguiente" ${S.mes >= ult ? 'disabled' : ''}>${ICO.der}</button></div>${extra}${acciones()}</header>`;
 };
-const acciones = () => `<a class="ico" href="#ajustes" aria-label="Ajustes">${ICO.ajustes}</a>`;
+const acciones = () => `<button class="ico refrescar" data-a="refrescar" aria-label="Actualizar">${ICO.refrescar}</button><a class="ico" href="#ajustes" aria-label="Ajustes">${ICO.ajustes}</a>`;
 
 const monedas = (llenas, n) => `<div class="monedas" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < llenas ? 'si' : ''}"></i>`).join('')}</div>`;
 
@@ -362,7 +363,9 @@ function leerBanco(accion = 'abrir') {
     return nuevos.length;
   };
   const p = Promise.resolve(S.leyendo).catch(() => {}).then(f);
-  S.leyendo = p.finally(() => { S.leyendo = null; });
+  document.body.classList.add('leyendo');
+  const este = p.finally(() => { if (S.leyendo === este) { S.leyendo = null; document.body.classList.remove('leyendo'); } });
+  S.leyendo = este;
   S.leyendo.catch(() => {});
   return p;
 }
@@ -419,17 +422,21 @@ const ACC = {
     if (iguales.length > 1) avisar(`Cambiado en ${iguales.length} movimientos`);
   },
   async banco() {
-    if (!S.auto) { avisar('Leyendo…'); await leerBanco('abrir'); return; }
+    if (!S.auto) return ACC.refrescar();
     if (!S.auto.listo) return avisar('Primero hay que guardar las claves en Supabase');
-    if (S.auto.conectado && !tocaRenovar()) {
-      avisar('Leyendo…');
-      const n = await leerBanco('leer');
-      return S.auto.fallo ? avisar(S.auto.fallo) : n || avisar('Todo al día');
-    }
+    if (S.auto.conectado && !tocaRenovar()) return ACC.refrescar();
     // Trade Republic vuelve siempre a Chrome: hay que salir también desde Chrome.
     if (navigator.standalone) { location.href = `googlechromes://${location.host}${location.pathname}#ajustes`; return; }
     avisar('Abriendo Trade Republic…');
     location.href = (await db.banco('conectar')).url;
+  },
+  // Lee ahora mismo y siempre dice qué ha pasado.
+  async refrescar() {
+    avisar('Leyendo…');
+    const n = await leerBanco('leer');
+    if (!S.auto.conectado) return avisar('Conecta el banco en Ajustes');
+    if (new Date(S.auto.hasta) < new Date()) return avisar('Hay que renovar el permiso del banco');
+    avisar(S.auto.fallo || (n ? cuantos(n) : 'Nada nuevo'));
   },
   async iphone() {
     if (!S.clave) { S.clave = await db.claveIphone(); return avisar('Toca otra vez para copiarla'); }
