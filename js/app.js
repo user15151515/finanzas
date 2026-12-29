@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.30';
-import { leerArchivo } from './importar.js?v=2026-12-29.30';
-import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.30';
-import { VERSION } from './version.js?v=2026-12-29.30';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.30';
+import * as db from './db.js?v=2026-12-29.31';
+import { leerArchivo } from './importar.js?v=2026-12-29.31';
+import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.31';
+import { VERSION } from './version.js?v=2026-12-29.31';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.31';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -46,6 +46,8 @@ async function recargar() {
 const guardarAj = async c => { S.aj = { ...S.aj, ...c }; await db.guardarAjustes(S.aj); };
 
 /* Piezas */
+// Lo anterior a esta fecha se guarda, para no duplicarlo al subir un extracto, pero no se enseña.
+const visibles = () => S.movs.filter(m => m.fecha >= (S.aj.desde || ''));
 const primerMes = () => S.aj.inicio || S.movs.reduce((a, m) => (m.fecha < a ? m.fecha : a), hoy()).slice(0, 7);
 const cabAno = (extra = '') => {
   const p = +primerMes().slice(0, 4), u = +hoy().slice(0, 4), a = +S.ano;
@@ -104,7 +106,7 @@ function vMes() {
 
 function vMovimientos() {
   return `<header><h1>Movimientos</h1><button class="ico" data-a="volver" aria-label="Cerrar">${ICO.cerrar}</button></header>
-    <div class="buscar"><input id="busca" type="search" placeholder="Nombre o importe" aria-label="Buscar por nombre o importe" value="${esc(S.busca)}" autocomplete="off"><label><span>Ir a un día</span><input id="ir-dia" type="date" min="${S.movs.at(-1).fecha}" max="${S.movs[0].fecha}"></label></div><div id="lista">${listado()}</div>`;
+    <div class="buscar"><input id="busca" type="search" placeholder="Nombre o importe" aria-label="Buscar por nombre o importe" value="${esc(S.busca)}" autocomplete="off"><label><span>Ir a un día</span><input id="ir-dia" type="date" min="${visibles().at(-1).fecha}" max="${S.movs[0].fecha}"></label></div><div id="lista">${listado()}</div>`;
 }
 // "45" encuentra 45,00 y 45,80; "45,8" solo 45,80. Vale coma o punto.
 function porImporte(t) {
@@ -116,7 +118,7 @@ function porImporte(t) {
 function listado() {
   const num = porImporte(S.busca);
   const q = norma(S.busca), hay = q || num;
-  const l = hay ? S.movs.filter(m => num?.(m) || q && (norma(m.concepto).includes(q) || norma(m.nota || apodo(m)).includes(q))) : S.movs;
+  const l = hay ? S.movs.filter(m => num?.(m) || q && (norma(m.concepto).includes(q) || norma(m.nota || apodo(m)).includes(q))).filter(m => m.fecha >= (S.aj.desde || '')) : visibles();
   let dia = '', mes = '';
   return `<ul>${l.map(m => {
     let h = '';
@@ -186,7 +188,7 @@ const cfgCrece = () => ({ capital: Math.max(0, Math.round(S.movs.reduce((s, m) =
 const mediaMes = () => Math.max(0, Math.round(mediaGuardada(S.movs, primerMes() + '-01', hoy())));
 
 function vHastaHoy() {
-  const l = evolucion(S.movs, S.aj, primerMes() + '-01', hoy());
+  const l = evolucion(S.movs, S.aj, S.aj.desde || primerMes() + '-01', hoy());
   let min = Math.min(...l.map(p => p.valor)), max = Math.max(...l.map(p => p.valor));
   const aire = Math.max(20, (max - min) * .08); min -= aire; max += aire;
   const X = i => i / Math.max(1, l.length - 1) * 100, Y = v => (max - v) / (max - min) * 100;
@@ -282,12 +284,12 @@ const conTic = m => (m.revisado || []).includes('ok');
 const catsAfinar = () => Object.entries(CATEGORIAS);
 function afLista() {
   const af = S.af, num = porImporte(af.busca), q = norma(af.busca);
-  return S.movs.filter(m => !q && !num || num?.(m) || q && (norma(m.concepto).includes(q) || norma(nombre(m)).includes(q)));
+  return visibles().filter(m => !q && !num || num?.(m) || q && (norma(m.concepto).includes(q) || norma(nombre(m)).includes(q)));
 }
 function filasAfinar() {
   let mes = '', dia = '';
   const cuenta = {};
-  for (const m of S.movs) { const c = cuenta[m.fecha.slice(0, 7)] ??= [0, 0]; c[1]++; if (conTic(m)) c[0]++; }
+  for (const m of visibles()) { const c = cuenta[m.fecha.slice(0, 7)] ??= [0, 0]; c[1]++; if (conTic(m)) c[0]++; }
   return afLista().map(m => {
     let h = '';
     if (m.fecha.slice(0, 7) !== mes) { mes = m.fecha.slice(0, 7); h += `<li class="cabmes"><b>${nombreMes(mes)} ${mes.slice(0, 4)}</b><span class="${cuenta[mes][0] === cuenta[mes][1] ? 'mas' : ''}">${cuenta[mes].join(' de ')}</span></li>`; }
@@ -298,7 +300,7 @@ function filasAfinar() {
 function vAfinar() {
   const af = S.af, t = tareas(S.movs, primerMes(), S.aj.categorias);
   af.t = t;
-  if (!afActual()) af.id = (S.movs.find(m => !conTic(m)) || S.movs[0]).id;
+  if (!afActual()) af.id = (visibles().find(m => !conTic(m)) || S.movs[0]).id;
   return `<header><h1>${af.lista ? 'Movimientos' : 'Afinar'}</h1><button class="ico solo-movil" data-a="af-lista" aria-label="${af.lista ? 'Volver al movimiento' : 'Ver la lista'}" aria-pressed="${af.lista}">${ICO.lista}</button><button class="ico solo-movil" data-a="modo" aria-label="Cerrar">${ICO.cerrar}</button>${modoAfinar(true)}</header>
     <div class="afinar ${af.lista ? 'ver-lista' : ''}"><section class="af-izq"><input id="af-busca" type="search" placeholder="Nombre o importe" aria-label="Buscar movimiento" autocomplete="off" value="${esc(af.busca)}"><ul id="af-lista">${filasAfinar()}</ul></section>
     <section class="af-der">${fichaAfinar(afActual(), t)}</section></div>`;
