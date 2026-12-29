@@ -17,6 +17,7 @@ const S = { movs: [], viajes: [], aj: { ...DEFECTO }, mes: hoy().slice(0, 7), an
 const ICO = {
   izq: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', der: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
   ajustes: '<svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>',
+  cerrar: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   mas: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
 };
 
@@ -46,12 +47,27 @@ const cabMes = () => {
   return `<header><div class="mes"><button class="ico" data-a="mes" data-v="-1" aria-label="Mes anterior" ${S.mes <= primerMes() ? 'disabled' : ''}>${ICO.izq}</button>
     <h1>${nombreMes(S.mes)}${otro ? ' ' + S.mes.slice(2, 4) : ''}</h1><button class="ico" data-a="mes" data-v="1" aria-label="Mes siguiente" ${S.mes >= ult ? 'disabled' : ''}>${ICO.der}</button></div>${acciones()}</header>`;
 };
-const acciones = () => `<button class="boton subir" data-a="subir">Subir</button><button class="ico" data-a="ajustes" aria-label="Ajustes">${ICO.ajustes}</button>`;
+const acciones = () => `<a class="ico" href="#ajustes" aria-label="Ajustes">${ICO.ajustes}</a>`;
 
-function monedas(queda, limite, n = 40) {
-  const v = limite / n, llenas = Math.max(0, queda) / v, pasadas = queda < 0 ? Math.min(20, Math.ceil(-queda / v)) : 0;
-  return `<div class="monedas" aria-hidden="true">${Array.from({ length: n }, (_, i) =>
-    `<i style="--n:${i};--l:${Math.round(Math.min(1, Math.max(0, llenas - i)) * 100)}%"></i>`).join('')}${Array.from({ length: pasadas }, (_, i) => `<i class="pasada" style="--n:${n + i}"></i>`).join('')}</div>`;
+const monedas = (llenas, n) => `<div class="monedas" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < llenas ? 'si' : ''}"></i>`).join('')}</div>`;
+
+// Lo gastado sobre el límite. Al pasarse, el límite queda marcado y el resto va en rojo.
+function barraLimite(r) {
+  const tope = Math.max(r.limite, r.gastado), g = Math.max(0, r.gastado);
+  return `<div class="limite"><span class="tira"><i style="width:${Math.min(g, r.limite) / tope * 100}%"></i>${g > r.limite ? `<i class="pasada" style="width:${(g - r.limite) / tope * 100}%"></i>` : ''}</span><p><span>${eur(r.gastado)} gastados</span><span>de ${eur(r.limite, 0)}</span></p></div>`;
+}
+
+// Calendario: cuanto más grande el círculo, más se gastó ese día.
+function calendario(r) {
+  const [y, m] = r.mes.split('-').map(Number), total = new Date(y, m, 0).getDate(), hueco = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const dias = {};
+  for (const x of r.movs) if (x.real === 'dia') dias[x.fecha] = (dias[x.fecha] || 0) - x.importe;
+  const max = Math.max(r.limite / 5, ...Object.values(dias));
+  return `<div class="cal"><b>L</b><b>M</b><b>X</b><b>J</b><b>V</b><b>S</b><b>D</b>${'<span></span>'.repeat(hueco)}${Array.from({ length: total }, (_, i) => {
+    const f = `${r.mes}-${String(i + 1).padStart(2, '0')}`, g = Math.max(0, dias[f] || 0);
+    const hay = r.movs.some(x => x.fecha === f), cl = f > hoy() ? 'futuro' : f === hoy() ? 'hoy' : '';
+    return `<button class="${cl}" data-a="dia" data-v="${f}" ${hay ? '' : 'disabled'} aria-label="${i + 1}, ${eur(g)}">${g > 0.005 ? `<i style="--t:${Math.round(45 + 55 * Math.sqrt(g / max))}%"></i>` : ''}<span>${i + 1}</span></button>`;
+  }).join('')}</div>`;
 }
 const partes = n => { const [e, d] = eur(Math.abs(n)).split(','); return `${e}<small>,${d}</small>`; };
 
@@ -62,7 +78,7 @@ const bonito = s => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s.*(-
 function lista(movs) {
   let dia = '';
   return `<ul>${movs.map(m => {
-    const cab = m.fecha !== dia ? `<li class="dia">${fecha(m.fecha, { weekday: 'long', day: 'numeric' })}</li>` : '';
+    const cab = m.fecha !== dia ? `<li class="dia" id="d-${m.fecha}">${fecha(m.fecha, { weekday: 'long', day: 'numeric' })}</li>` : '';
     dia = m.fecha;
     return cab + fila(m);
   }).join('')}</ul>`;
@@ -83,7 +99,7 @@ function vMes() {
   const dudas = S.movs.filter(x => x.clase === 'duda').length;
   return `${cabMes()}<div class="par"><section>
     <div class="cifra"><div><span class="mut">${texto}</span><b class="${r.queda < 0 ? 'menos' : ''}">${partes(r.queda)}</b></div><dl>${datos}</dl></div>
-    ${monedas(r.queda, r.limite)}
+    ${barraLimite(r)}${calendario(r)}
     ${dudas ? `<button class="dudas" data-a="dudas"><span>${dudas} por aclarar</span>${ICO.der}</button>` : ''}
     </section><section>${r.movs.length ? lista(r.movs) : '<p class="mut">Sin movimientos</p>'}</section></div>`;
 }
@@ -140,25 +156,47 @@ function futuro(c) {
 }
 
 function vEntrada() {
-  return `<div class="entrada">${monedas(150, 200, 20)}<h1>Finanzas</h1><form id="entrar"><label class="campo">Correo<input id="correo" type="email" autocomplete="username" required></label>
+  return `<div class="entrada">${monedas(15, 20)}<h1>Finanzas</h1><form id="entrar"><label class="campo">Correo<input id="correo" type="email" autocomplete="username" required></label>
     <label class="campo">Contraseña<input id="clave" type="password" autocomplete="current-password" minlength="8" required></label>
     <button class="boton">Entrar</button></form></div>`;
 }
-const vVacio = () => `<header><h1>Finanzas</h1><button class="ico" data-a="ajustes" aria-label="Ajustes">${ICO.ajustes}</button></header><div class="vacio">${monedas(200, 200)}<p>Sube tu extracto de Trade Republic</p><button class="boton" data-a="subir">Elegir PDF o CSV</button></div>`;
+const vVacio = () => `<header><h1>Finanzas</h1></header><div class="vacio">${monedas(20, 20)}<p>Sube tu extracto de Trade Republic</p><button class="boton" data-a="subir">Elegir PDF o CSV</button></div>`;
 
-const VISTAS = { mes: vMes, meses: vMeses, gastos: vGastos, crece: vCrece };
+function vAjustes() {
+  const ult = S.movs[0]?.fecha;
+  return `<header><h1>Ajustes</h1><button class="ico" data-a="cerrar-ajustes" aria-label="Cerrar">${ICO.cerrar}</button></header><div class="ajustes">
+    <button class="boton ancho" data-a="subir">Subir extracto</button><p class="mut centro">último movimiento, ${fecha(ult, { day: 'numeric', month: 'long' })}</p>
+    <label class="linea"><span>Límite al mes</span><span><input id="a-limite" type="number" inputmode="decimal" min="1" step="any" value="${limiteDe(S.aj, hoy().slice(0, 7))}"> €</span></label>
+    <label class="linea"><span>Paga</span><span><input id="a-paga" type="number" inputmode="decimal" min="0" step="any" value="${S.aj.paga}"> €</span></label>
+    <button class="linea" data-a="salir">Cerrar sesión</button></div>`;
+}
+
+const VISTAS = { ajustes: vAjustes, mes: vMes, meses: vMeses, gastos: vGastos, crece: vCrece };
 let vistaPrevia;
 function pintar() {
   const v = VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : 'mes';
   nav.hidden = !S.movs.length;
   app.innerHTML = S.movs.length ? VISTAS[v]() : vVacio();
   nav.querySelectorAll('a').forEach(a => (a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  if (v !== vistaPrevia) scrollTo(0, 0);
+  if (v !== vistaPrevia) { scrollTo(0, 0); if (v !== 'ajustes') S.volver = v; }
   vistaPrevia = v;
 }
 
 /* Hojas */
-const abrirHoja = h => { hoja.innerHTML = h; if (!hoja.open) hoja.showModal(); hoja.scrollTop = 0; };
+function abrirHoja(h) {
+  hoja.innerHTML = `<div class="asa"><button class="ico" data-a="cerrar" aria-label="Cerrar">${ICO.cerrar}</button></div>${h}`;
+  hoja.style.transform = '';
+  if (!hoja.open) hoja.showModal();
+  hoja.focus(); hoja.scrollTop = 0;
+}
+// Arrastrar hacia abajo para cerrar.
+let y0 = null;
+hoja.addEventListener('touchstart', e => { y0 = hoja.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+hoja.addEventListener('touchmove', e => { if (y0 !== null) hoja.style.transform = `translateY(${Math.max(0, e.touches[0].clientY - y0)}px)`; }, { passive: true });
+hoja.addEventListener('touchend', e => {
+  if (y0 !== null && e.changedTouches[0].clientY - y0 > 90) hoja.close();
+  hoja.style.transform = ''; y0 = null;
+});
 const chips = (a, ops, sel) => `<div class="chips">${ops.map(([k, t]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${k === sel}">${t}</button>`).join('')}</div>`;
 const ficha = m => `<div class="ficha"><span>${esc(bonito(m.concepto))}</span><b class="${m.importe > 0 ? 'mas' : ''}">${signo(m.importe)}</b></div><p>${fecha(m.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>`;
 
@@ -182,9 +220,6 @@ function siguienteDuda() {
 const hojaViaje = v => abrirHoja(v
   ? `<div class="ficha"><span>${esc(v.nombre)}</span></div><p>${fecha(v.desde, { day: 'numeric', month: 'long' })} – ${fecha(v.hasta, { day: 'numeric', month: 'long', year: 'numeric' })}</p><ul>${S.movs.filter(m => m.fecha >= v.desde && m.fecha <= v.hasta).map(m => ({ ...m, real: claseReal(m, S.viajes) })).filter(m => m.real === 'fuera').map(fila).join('')}</ul><div class="pie"><button data-a="viaje-borrar" data-v="${v.id}">Quitar viaje</button></div>`
   : `<form id="viaje"><label class="campo">Viaje<input id="v-nombre" required maxlength="40"></label><div class="dos"><label class="campo">Desde<input id="v-desde" type="date" required></label><label class="campo">Hasta<input id="v-hasta" type="date" required></label></div><button class="boton">Añadir</button></form>`);
-const hojaAjustes = () => abrirHoja(`<form id="ajustes"><div class="dos"><label class="campo">Límite al mes<input id="a-limite" type="number" inputmode="decimal" min="1" step="any" required value="${limiteDe(S.aj, hoy().slice(0, 7))}"></label><label class="campo">Paga<input id="a-paga" type="number" inputmode="decimal" min="0" step="any" required value="${S.aj.paga}"></label></div>
-  <label class="campo">Tu nombre en Trade Republic<input id="a-titular" value="${esc(S.aj.titular)}"></label><button class="boton">Guardar</button></form><div class="pie"><button data-a="salir">Cerrar sesión</button></div>`);
-
 /* Importar */
 async function importar(f) {
   avisar('Leyendo…');
@@ -197,13 +232,16 @@ async function importar(f) {
   await db.insertar(nuevos.map((m, i) => ({ ...m, orden: base + i + 1, clase: claseDe(m, S.aj, pagas), categoria: categoriaDe(m, S.aj.categorias) })));
   await db.enlazar(enlazar);
   await recargar();
+  location.hash = 'mes';
   avisar(nuevos.length ? `${nuevos.length} ${nuevos.length === 1 ? 'movimiento nuevo' : 'movimientos nuevos'}` : 'Ya estaba todo');
 }
 
 /* Acciones */
 const ACC = {
   subir: () => archivo.click(),
-  ajustes: hojaAjustes,
+  cerrar: () => hoja.close(),
+  'cerrar-ajustes': () => { location.hash = S.volver || 'mes'; },
+  dia: v => document.getElementById('d-' + v)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'center' }),
   mes: v => { const d = new Date(S.mes + '-15T12:00'); d.setMonth(d.getMonth() + +v); S.mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; S.abierta = null; pintar(); },
   ano: v => { S.ano = v; pintar(); },
   ir: v => { S.mes = v; location.hash = 'mes'; },
@@ -259,12 +297,15 @@ document.addEventListener('submit', e => {
       if (hasta < desde) throw new Error('La vuelta es anterior a la ida');
       await db.crearViaje({ nombre: v('#v-nombre'), desde, hasta }); hoja.close(); await recargar();
     }
-    if (id === 'ajustes') {
-      const mes = hoy().slice(0, 7), valor = +v('#a-limite');
-      const limites = valor === limiteDe(S.aj, mes) ? S.aj.limites : [...S.aj.limites.filter(l => l.desde < mes), { desde: mes, valor }];
-      await guardarAj({ limites, paga: +v('#a-paga'), titular: v('#a-titular') }); hoja.close(); pintar();
-    }
   }).finally(() => { if (boton) boton.disabled = false; });
+});
+app.addEventListener('change', e => {
+  const id = e.target.id, valor = +e.target.value;
+  if (id === 'a-limite' && valor > 0) {
+    const mes = hoy().slice(0, 7);
+    intentar(() => guardarAj({ limites: [...S.aj.limites.filter(l => l.desde < mes), { desde: mes, valor }] }).then(() => avisar('Guardado')));
+  }
+  if (id === 'a-paga' && valor >= 0) intentar(() => guardarAj({ paga: valor }).then(() => avisar('Guardado')));
 });
 archivo.addEventListener('change', () => { const f = archivo.files[0]; archivo.value = ''; if (f) intentar(() => importar(f)); });
 
