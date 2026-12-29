@@ -1,7 +1,7 @@
-import * as db from './db.js?v=2026-12-29.9';
-import { leerArchivo } from './importar.js?v=2026-12-29.9';
-import { VERSION } from './version.js?v=2026-12-29.9';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe } from './calculo.js?v=2026-12-29.9';
+import * as db from './db.js?v=2026-12-29.10';
+import { leerArchivo } from './importar.js?v=2026-12-29.10';
+import { VERSION } from './version.js?v=2026-12-29.10';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe } from './calculo.js?v=2026-12-29.10';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -94,17 +94,26 @@ function vMes() {
 
 function vMovimientos() {
   return `<header><h1>Movimientos</h1><button class="ico" data-a="volver" aria-label="Cerrar">${ICO.cerrar}</button></header>
-    <div class="buscar"><input id="busca" type="search" placeholder="Buscar" aria-label="Buscar" value="${esc(S.busca)}" autocomplete="off"><label><span>Ir a un día</span><input id="ir-dia" type="date" min="${S.movs.at(-1).fecha}" max="${S.movs[0].fecha}"></label></div><div id="lista">${listado()}</div>`;
+    <div class="buscar"><input id="busca" type="search" placeholder="Nombre o importe" aria-label="Buscar por nombre o importe" value="${esc(S.busca)}" autocomplete="off"><label><span>Ir a un día</span><input id="ir-dia" type="date" min="${S.movs.at(-1).fecha}" max="${S.movs[0].fecha}"></label></div><div id="lista">${listado()}</div>`;
+}
+// "45" encuentra 45,00 y 45,80; "45,8" solo 45,80. Vale coma o punto.
+function porImporte(t) {
+  const x = t.trim().replace(/[€\s+−-]/g, '').replace(/^(\d+)\.(\d{1,2})$/, '$1,$2').replace(/\.(?=\d{3})/g, '');
+  if (!/^\d+(,\d{0,2})?$/.test(x)) return null;
+  const [e, d] = x.split(',');
+  return m => { const [a, b] = Math.abs(m.importe).toFixed(2).split('.'); return a === String(+e) && b.startsWith(d || ''); };
 }
 function listado() {
-  const q = norma(S.busca), l = q ? S.movs.filter(m => norma(m.concepto).includes(q) || norma(m.nota).includes(q) || eur(Math.abs(m.importe)).includes(S.busca.trim())) : S.movs;
+  const num = porImporte(S.busca);
+  const q = norma(S.busca), hay = q || num;
+  const l = hay ? S.movs.filter(m => num?.(m) || q && (norma(m.concepto).includes(q) || norma(m.nota).includes(q))) : S.movs;
   let dia = '', mes = '';
   return `<ul>${l.map(m => {
     let h = '';
     if (m.fecha.slice(0, 7) !== mes) { mes = m.fecha.slice(0, 7); h += `<li class="cabmes" id="m-${mes}">${nombreMes(mes)} ${mes.slice(0, 4)}</li>`; }
     if (m.fecha !== dia) { dia = m.fecha; h += `<li class="dia" id="d-${dia}" data-f="${dia}">${fecha(dia, { weekday: 'long', day: 'numeric' })}</li>`; }
-    return h + fila(m);
-  }).join('') || '<li class="mut">Nada con ese nombre</li>'}</ul>`;
+    return h + (hay ? fila(m).replace('</li>', `<button class="ver" data-a="ver-mov" data-v="${m.id}">Ver</button></li>`).replace('<li>', '<li class="res">') : fila(m));
+  }).join('') || '<li class="mut">Nada con ese nombre o importe</li>'}</ul>`;
 }
 
 function vMeses() {
@@ -182,6 +191,7 @@ function pintar() {
   nav.querySelectorAll('a').forEach(a => (a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   if (v !== vistaPrevia) { scrollTo(0, 0); if (!SUELTAS.includes(v)) S.volver = v; }
   if (v === 'movimientos' && S.irA) { document.getElementById(S.irA)?.scrollIntoView(); S.irA = null; }
+  if (v === 'movimientos' && S.irMov) { const id = S.irMov; S.irMov = null; irAlMov(id); }
   vistaPrevia = v;
 }
 
@@ -212,7 +222,8 @@ function hojaMov(id) {
   if (m.tipo === 'transferencia') ops.push(['traspaso', 'Entre mis cuentas']);
   if (m.importe === S.aj.paga) ops.push(['paga', 'Paga']);
   abrirHoja(ficha(m) + (m.tipo === 'interes' || m.tipo === 'inversion' ? '' : chips('clase', ops, APARTE.has(m.clase) ? 'fuera' : m.clase)) +
-    (m.tipo === 'tarjeta' ? chips('cat', Object.entries(CATEGORIAS).filter(([k]) => k !== 'amigos'), m.categoria) : ''));
+    (m.tipo === 'tarjeta' ? chips('cat', Object.entries(CATEGORIAS).filter(([k]) => k !== 'amigos'), m.categoria) : '') +
+    `<button class="boton claro ancho todo" data-a="ver-mov" data-v="${m.id}">Ver qué hice esos días</button>`);
 }
 
 // Guarda el concepto al salir del campo o pulsar Intro. Cambia la ficha sin redibujarla, para no perder el toque siguiente.
@@ -253,6 +264,7 @@ const ACC = {
   mov: hojaMov,
   ver: v => { S.ver = v; pintar(); },
   periodo: v => { S.periodo = v; S.abierta = null; if (v === 'ano') S.ano = S.mes.slice(0, 4); pintar(); },
+  'ver-mov': irAlMov,
   lista: () => { S.lista = !S.lista; pintar(); },
   'ano-crece': v => { S.anoCrece = S.anoCrece === +v ? null : +v; pintarFuturo(cfgCrece()); },
   todas: () => { S.todas = !S.todas; pintar(); },
@@ -312,14 +324,32 @@ app.addEventListener('change', e => {
 });
 archivo.addEventListener('change', () => { const f = archivo.files[0]; archivo.value = ''; if (f) intentar(() => importar(f)); });
 
+// En iPhone, al cerrarse el teclado o el calendario la página vuelve a su sitio: por eso se repite el salto.
+function llevarA(buscarEl) {
+  const ir = () => {
+    const el = buscarEl();
+    if (!el) return;
+    document.querySelector('.aqui')?.classList.remove('aqui');
+    el.classList.add('aqui'); el.scrollIntoView({ block: 'center' });
+  };
+  ir(); setTimeout(ir, 150); setTimeout(ir, 450);
+}
+function quitarBusqueda() {
+  if (!S.busca) return;
+  S.busca = ''; $('#busca').value = ''; $('#lista').innerHTML = listado();
+}
 // Lleva al día pedido o, si ese día no hubo nada, al anterior con movimientos.
 function irAlDia(f) {
-  if (S.busca) { S.busca = ''; $('#busca').value = ''; $('#lista').innerHTML = listado(); }
-  const el = [...document.querySelectorAll('#lista [data-f]')].find(x => x.dataset.f <= f);
-  if (!el) return;
-  el.scrollIntoView({ block: 'center' });
-  document.querySelector('.dia.aqui')?.classList.remove('aqui'); el.classList.add('aqui');
+  quitarBusqueda();
+  llevarA(() => { const l = [...document.querySelectorAll('#lista [data-f]')]; return l.find(x => x.dataset.f <= f) || l.at(-1); });
 }
+function irAlMov(id) {
+  hoja.close();
+  if (location.hash !== '#movimientos') { S.busca = ''; S.irMov = id; location.hash = 'movimientos'; return; }
+  document.activeElement?.blur(); quitarBusqueda();
+  llevarA(() => document.querySelector(`#lista [data-v="${id}"]`));
+}
+app.addEventListener('focusout', e => { if (e.target.id === 'ir-dia' && e.target.value) irAlDia(e.target.value); });
 
 let relojCrece;
 document.addEventListener('input', e => {

@@ -98,6 +98,8 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .cabmes{font-size:21px;font-weight:600;padding-top:22px;scroll-margin-top:64px}.cabmes::first-letter{text-transform:uppercase}
 .dia.aqui{color:var(--ink);font-weight:700}.dia.aqui::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--oro);margin-right:7px}
 
+.res{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}.res .fila{flex:1;border:0}.ver{padding:0 0 0 16px;min-width:52px;color:var(--mut);text-align:right;text-decoration:underline;text-underline-offset:3px}
+.fila.aqui{background:color-mix(in srgb,var(--oro) 28%,transparent);border-radius:10px;margin-inline:-10px;padding-inline:10px;width:calc(100% + 20px)}.todo{width:100%}
 header .opciones{margin-right:2px}.opciones{display:flex;padding:2px;border-radius:10px;background:var(--soft)}
 .opciones button{min-height:32px;padding:0 11px;border-radius:8px;font-size:14px;color:var(--mut)}.opciones [aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:600}
 .tres{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:18px}
