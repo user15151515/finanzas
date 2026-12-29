@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.31';
-import { leerArchivo } from './importar.js?v=2026-12-29.31';
-import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.31';
-import { VERSION } from './version.js?v=2026-12-29.31';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.31';
+import * as db from './db.js?v=2026-12-29.32';
+import { leerArchivo } from './importar.js?v=2026-12-29.32';
+import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.32';
+import { VERSION } from './version.js?v=2026-12-29.32';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.32';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -14,7 +14,7 @@ const fecha = (f, o) => new Date(f + 'T12:00').toLocaleDateString('es-ES', o);
 const nombreMes = (m, largo = 'long') => fecha(m + '-01', { month: largo }).replace('.', '');
 const DEFECTO = { paga: 200, limites: [{ desde: '2000-01', valor: 200 }], categorias: {}, titular: '' };
 
-const S = { movs: [], aj: { ...DEFECTO }, mes: hoy().slice(0, 7), ano: hoy().slice(0, 4), abierta: null, ver: 'dia', periodo: 'mes', todas: false, lista: false, conservar: false, anoCrece: null, tramo: 'futuro', queso: false, trozo: null, juntos: null, sitio: null, tipo: 'cotidiano', busca: '', irA: null };
+const S = { movs: [], aj: { ...DEFECTO }, mes: hoy().slice(0, 7), ano: hoy().slice(0, 4), abierta: null, ver: 'total', periodo: 'mes', todas: false, lista: false, conservar: false, anoCrece: null, tramo: 'futuro', queso: false, trozo: null, juntos: null, sitio: null, tipo: 'cotidiano', busca: '', irA: null };
 
 const ICO = {
   izq: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', der: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
@@ -714,6 +714,7 @@ addEventListener('scroll', () => {
 // La lista de Mes solo se abre sola al llegar desde Meses.
 addEventListener('hashchange', () => {
   if (location.hash === '#mes' && !S.conservar && !SUELTAS.includes(vistaPrevia)) S.lista = false;
+  if (location.hash === '#meses') S.ver = 'total';
   S.conservar = false; S.abierta = null; pintar();
 });
 
