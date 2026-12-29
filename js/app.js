@@ -1,7 +1,7 @@
-import * as db from './db.js?v=2026-12-29.8';
-import { leerArchivo } from './importar.js?v=2026-12-29.8';
-import { VERSION } from './version.js?v=2026-12-29.8';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe } from './calculo.js?v=2026-12-29.8';
+import * as db from './db.js?v=2026-12-29.9';
+import { leerArchivo } from './importar.js?v=2026-12-29.9';
+import { VERSION } from './version.js?v=2026-12-29.9';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe } from './calculo.js?v=2026-12-29.9';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -13,7 +13,7 @@ const fecha = (f, o) => new Date(f + 'T12:00').toLocaleDateString('es-ES', o);
 const nombreMes = (m, largo = 'long') => fecha(m + '-01', { month: largo }).replace('.', '');
 const DEFECTO = { paga: 200, limites: [{ desde: '2000-01', valor: 200 }], categorias: {}, titular: '' };
 
-const S = { movs: [], aj: { ...DEFECTO }, mes: hoy().slice(0, 7), ano: hoy().slice(0, 4), abierta: null, ver: 'dia', periodo: 'mes', lista: false, conservar: false, anoCrece: null, tipo: 'cotidiano', busca: '', irA: null };
+const S = { movs: [], aj: { ...DEFECTO }, mes: hoy().slice(0, 7), ano: hoy().slice(0, 4), abierta: null, ver: 'dia', periodo: 'mes', todas: false, lista: false, conservar: false, anoCrece: null, tipo: 'cotidiano', busca: '', irA: null };
 
 const ICO = {
   izq: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', der: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
@@ -43,15 +43,15 @@ const guardarAj = async c => { S.aj = { ...S.aj, ...c }; await db.guardarAjustes
 
 /* Piezas */
 const primerMes = () => S.aj.inicio || S.movs.reduce((a, m) => (m.fecha < a ? m.fecha : a), hoy()).slice(0, 7);
-const cabAno = () => {
+const cabAno = (extra = '') => {
   const p = +primerMes().slice(0, 4), u = +hoy().slice(0, 4), a = +S.ano;
   return `<header><div class="mes"><button class="ico" data-a="ano" data-v="${a - 1}" aria-label="Año anterior" ${a <= p ? 'disabled' : ''}>${ICO.izq}</button><h1>${a}</h1>
-    <button class="ico" data-a="ano" data-v="${a + 1}" aria-label="Año siguiente" ${a >= u ? 'disabled' : ''}>${ICO.der}</button></div>${acciones()}</header>`;
+    <button class="ico" data-a="ano" data-v="${a + 1}" aria-label="Año siguiente" ${a >= u ? 'disabled' : ''}>${ICO.der}</button></div>${extra}${acciones()}</header>`;
 };
-const cabMes = () => {
+const cabMes = (extra = '') => {
   const ult = hoy().slice(0, 7), otro = S.mes.slice(0, 4) !== ult.slice(0, 4);
   return `<header><div class="mes"><button class="ico" data-a="mes" data-v="-1" aria-label="Mes anterior" ${S.mes <= primerMes() ? 'disabled' : ''}>${ICO.izq}</button>
-    <h1>${nombreMes(S.mes)}${otro ? ' ' + S.mes.slice(2, 4) : ''}</h1><button class="ico" data-a="mes" data-v="1" aria-label="Mes siguiente" ${S.mes >= ult ? 'disabled' : ''}>${ICO.der}</button></div>${acciones()}</header>`;
+    <h1>${nombreMes(S.mes)}${otro ? ' ' + S.mes.slice(2, 4) : ''}</h1><button class="ico" data-a="mes" data-v="1" aria-label="Mes siguiente" ${S.mes >= ult ? 'disabled' : ''}>${ICO.der}</button></div>${extra}${acciones()}</header>`;
 };
 const acciones = () => `<a class="ico" href="#ajustes" aria-label="Ajustes">${ICO.ajustes}</a>`;
 
@@ -61,13 +61,19 @@ const monedas = (llenas, n) => `<div class="monedas" aria-hidden="true">${Array.
 const barraLimite = r => (r.queda < 0 ? '' : `<div class="limite"><span class="tira"><i style="width:${Math.max(0, r.gastado) / r.limite * 100}%"></i></span><p><span>${eur(r.gastado)} gastados</span><span>de ${eur(r.limite, 0)}</span></p></div>`);
 const partes = n => { const [e, d] = eur(Math.abs(n)).split(','); return `${e}<small>,${d}</small>`; };
 
+// El concepto que ella escribe manda sobre el nombre del banco.
+const nombre = m => m.nota || bonito(m.concepto);
 const etiqueta = m => (m.tipo === 'interes' ? '' : APARTE.has(m.clase) ? 'excepcional' : { paga: 'paga', traspaso: 'entre mis cuentas', inversion: 'inversión' }[m.clase] || '');
-const fila = (m, conDia, sinEtiqueta) => `<li><button class="fila ${m.clase === 'dia' ? '' : 'fueras'}" data-a="mov" data-v="${m.id}"><span>${esc(bonito(m.concepto))}${conDia === true ? `<em>${fecha(m.fecha, { day: 'numeric', month: 'short' })}</em>` : ''}${!sinEtiqueta && etiqueta(m) ? `<em>${etiqueta(m)}</em>` : ''}</span><span class="${conDia === true ? (m.importe > 0 ? 'entra' : 'sale') : m.clase === 'dia' && m.importe > 0 ? 'mas' : ''}">${conDia === true ? signo(m.importe) : (m.importe > 0 ? '+' : '') + eur(Math.abs(m.importe))}</span></button></li>`;
+const fila = (m, conDia, sinEtiqueta) => `<li><button class="fila ${m.clase === 'dia' ? '' : 'fueras'}" data-a="mov" data-v="${m.id}"><span>${esc(nombre(m))}${conDia === true ? `<em>${fecha(m.fecha, { day: 'numeric', month: 'short' })}</em>` : ''}${!sinEtiqueta && etiqueta(m) ? `<em>${etiqueta(m)}</em>` : ''}</span><span class="${conDia === true ? (m.importe > 0 ? 'entra' : 'sale') : m.clase === 'dia' && m.importe > 0 ? 'mas' : ''}">${conDia === true ? signo(m.importe) : (m.importe > 0 ? '+' : '') + eur(Math.abs(m.importe))}</span></button></li>`;
 const bonito = s => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s.*(-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : s);
 
 const opciones = (a, ops, sel) => `<div class="opciones">${ops.map(([k, t]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${k === sel}">${t}</button>`).join('')}</div>`;
 
 /* Vistas */
+function balance(l) {
+  const e = l.reduce((s, m) => s + Math.max(0, m.importe), 0), g = l.reduce((s, m) => s + Math.max(0, -m.importe), 0), max = Math.max(e, g, 1);
+  return `<button class="balance" data-a="lista" aria-expanded="false">${[['Ingresos', e, 'be'], ['Gastos', g, 'bs']].map(([t, n, c]) => `<span><span>${t}</span><span>${eur(n, 0)}</span></span><i class="${c}" style="width:${Math.max(1, n / max * 100)}%"></i>`).join('')}</button>`;
+}
 function vMes() {
   const r = resumen(S.movs, S.aj, S.mes), pend = S.movs.filter(sugerida), p = pend[0];
   const porTamano = l => [...l].sort((a, b) => Math.abs(b.importe) - Math.abs(a.importe));
@@ -78,11 +84,11 @@ function vMes() {
     <p class="cab"><span>Cotidiano</span><span>${eur(r.gastado, 0).replace(' €', '')} de ${eur(r.limite, 0)}</span></p>
     <p class="cifra ${r.queda < 0 ? 'menos' : ''}">${r.queda < 0 ? '−' : ''}${partes(r.queda)}</p>
     ${r.queda < 0 ? '' : `<span class="tira"><i style="width:${Math.min(1, Math.max(0, r.gastado) / r.limite) * 100}%"></i></span>`}
-    ${p ? `<div class="pregunta"><div><button data-a="mov" data-v="${p.id}"><b>${esc(bonito(p.concepto))}</b><span>${signo(p.importe)}, ${fecha(p.fecha, { day: 'numeric', month: 'short' })}</span></button>${pend.length > 1 ? `<span class="mut">1 de ${pend.length}</span>` : ''}</div>
+    ${p ? `<div class="pregunta"><div><button data-a="mov" data-v="${p.id}"><b>${esc(nombre(p))}</b><span>${signo(p.importe)}, ${fecha(p.fecha, { day: 'numeric', month: 'short' })}</span></button>${pend.length > 1 ? `<span class="mut">1 de ${pend.length}</span>` : ''}</div>
       <p>¿Es excepcional?</p><div class="dos"><button class="boton claro" data-a="excepcion" data-v="no" data-id="${p.id}">No, cotidiano</button><button class="boton" data-a="excepcion" data-v="si" data-id="${p.id}">Sí</button></div></div>` : ''}
     <div class="lineas">${linea('abrir', 'aparte', 'Excepcional', signo(r.aparte), S.abierta === 'aparte', r.movsAparte)}
     <p class="linea2 fuerte"><span>Total</span><span>${signo(r.total)}</span></p>
-    ${linea('lista', '', 'Gastos e ingresos', '', S.lista, todo)}</div></section>
+    ${S.lista || !todo.length ? linea('lista', '', 'Gastos e ingresos', '', S.lista, todo) : balance(todo)}</div></section>
     ${S.lista ? '' : `<button class="burbuja" data-a="movimientos" aria-label="Todos los movimientos">${ICO.lista}</button>`}`;
 }
 
@@ -91,7 +97,7 @@ function vMovimientos() {
     <div class="buscar"><input id="busca" type="search" placeholder="Buscar" aria-label="Buscar" value="${esc(S.busca)}" autocomplete="off"><label><span>Ir a un día</span><input id="ir-dia" type="date" min="${S.movs.at(-1).fecha}" max="${S.movs[0].fecha}"></label></div><div id="lista">${listado()}</div>`;
 }
 function listado() {
-  const q = norma(S.busca), l = q ? S.movs.filter(m => norma(m.concepto).includes(q) || eur(Math.abs(m.importe)).includes(S.busca.trim())) : S.movs;
+  const q = norma(S.busca), l = q ? S.movs.filter(m => norma(m.concepto).includes(q) || norma(m.nota).includes(q) || eur(Math.abs(m.importe)).includes(S.busca.trim())) : S.movs;
   let dia = '', mes = '';
   return `<ul>${l.map(m => {
     let h = '';
@@ -115,15 +121,17 @@ function vGastos() {
   const exc = S.tipo === 'excepcional', lista = exc ? r.excepciones.categorias : r.categorias;
   const antes = ano || exc ? [] : mesesEntre(primerMes(), S.mes).filter(m => m < S.mes).slice(-6).map(m => resumen(S.movs, S.aj, m)).filter(x => x.movs.length);
   const media = id => (antes.length ? antes.reduce((s, x) => s + (x.categorias.find(c => c.id === id)?.total || 0), 0) / antes.length : 0);
-  const cs = lista.filter(c => c.total > 0).map(c => ({ ...c, media: media(c.id) })), cobrado = lista.find(c => c.id === 'amigos' && c.total < 0);
+  // Los bizums restan en el total, pero no se enseñan como categoría.
+  const cs = lista.filter(c => c.total > 0 && (exc || c.id !== 'amigos')).map(c => ({ ...c, media: media(c.id) })), corta = S.todas ? cs : cs.slice(0, 5);
   const max = Math.max(1, ...cs.flatMap(c => [c.total, c.media]));
-  const abre = (id, movs) => (S.abierta === id ? `<ul class="dentro">${[...movs].sort((a, b) => a.importe - b.importe).map(m => fila(m, true)).join('')}</ul>` : '');
-  return `${ano ? cabAno() : cabMes()}${opciones('periodo', [['mes', 'Mes'], ['ano', 'Año']], S.periodo)}<div class="par"><section>
-    <div class="tres dosc">${[['cotidiano', 'Cotidiano', r.gastado], ['excepcional', 'Excepcional', r.excepciones.total]].map(([k, t, n]) => `<button data-a="tipo" data-v="${k}" aria-pressed="${k === S.tipo}"><span>${t}</span><b>${eur(n)}</b></button>`).join('')}</div>
-    ${exc ? '' : `<button class="hormiga" data-a="abrir" data-v="hormiga" aria-expanded="${S.abierta === 'hormiga'}"><span>${r.hormiga.length} gastos hormiga</span><b>${eur(r.totalHormiga)}</b></button>${abre('hormiga', r.hormiga)}`}
-    ${cobrado ? `<button class="fila" data-a="abrir" data-v="amigos"><span>Bizums<em>recibido menos enviado</em></span><span class="mas">${signo(-cobrado.total)}</span></button>${abre('amigos', cobrado.movs)}` : ''}</section>
-    <section>${antes.length && cs.length ? '<p class="clave">tu media</p>' : ''}${cs.map(c => `<button class="cat" data-a="abrir" data-v="${c.id}" aria-expanded="${S.abierta === c.id}"><div><span>${CATEGORIAS[c.id] || c.id}</span><span>${eur(c.total)}</span></div>
-      <span class="barra"><i class="${c.media && c.total > c.media * 1.25 ? 'alta' : ''}" style="width:${c.total / max * 100}%"></i>${c.media > 0 ? `<u style="left:calc(${c.media / max * 100}% - 3px)"></u>` : ''}</span></button>${abre(c.id, c.movs)}`).join('') || '<p class="mut">Sin gastos</p>'}</section></div>`;
+  const abre = (id, movs) => (S.abierta === id ? `<ul class="suave">${[...movs].sort((a, b) => a.importe - b.importe).map(m => fila(m, true, true)).join('')}</ul>` : '');
+  const cual = opciones('periodo', [['mes', 'Mes'], ['ano', 'Año']], S.periodo);
+  return `${ano ? cabAno(cual) : cabMes(cual)}<section class="gastos">
+    <div class="tres dosc">${[['cotidiano', 'Cotidiano', r.gastado], ['excepcional', 'Excepcional', r.excepciones.total]].map(([k, t, n]) => `<button data-a="tipo" data-v="${k}" aria-pressed="${k === S.tipo}"><span>${t}</span><b>${eur(n, 0)}</b></button>`).join('')}</div>
+    ${corta.map(c => `<button class="cat" data-a="abrir" data-v="${c.id}" aria-expanded="${S.abierta === c.id}"><div><span>${c.id === 'amigos' ? 'Transferencias' : CATEGORIAS[c.id] || c.id}</span><span>${eur(c.total, 0)}</span></div>
+      <span class="barra"><i style="width:${c.total / max * 100}%"></i>${c.media > 0 ? `<u style="left:${Math.min(99.5, c.media / max * 100)}%"></u>` : ''}</span></button>${abre(c.id, c.movs)}`).join('') || '<p class="mut">Sin gastos</p>'}
+    ${cs.length > 5 ? `<button class="mas-cat" data-a="todas">${S.todas ? 'Ver menos' : `Ver ${cs.length - 5} más`}</button>` : ''}
+    ${exc || !r.hormiga.length ? '' : `<button class="linea2 hormigas" data-a="abrir" data-v="hormiga" aria-expanded="${S.abierta === 'hormiga'}"><span>${r.hormiga.length} gastos hormiga</span><span>${eur(r.totalHormiga, 0)}${ICO.der}</span></button>${abre('hormiga', r.hormiga)}`}</section>`;
 }
 
 const cfgCrece = () => ({ capital: Math.max(0, Math.round(S.movs.reduce((s, m) => s + m.importe, 0))), mensual: 50, interes: 2.75, anos: 10, neto: true, ...S.aj.crece });
@@ -193,7 +201,8 @@ hoja.addEventListener('touchend', e => {
   hoja.style.transform = ''; y0 = null;
 });
 const chips = (a, ops, sel) => `<div class="chips">${ops.map(([k, t]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${k === sel}">${t}</button>`).join('')}</div>`;
-const ficha = m => `<div class="ficha"><span>${esc(bonito(m.concepto))}</span><b class="${m.importe > 0 ? 'mas' : ''}">${signo(m.importe)}</b></div><p>${fecha(m.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>`;
+const ficha = m => `<div class="ficha"><span>${esc(nombre(m))}</span><b class="${m.importe > 0 ? 'mas' : ''}">${signo(m.importe)}</b></div><p>${fecha(m.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${m.nota ? `<br>${esc(bonito(m.concepto))}` : ''}</p>
+  <form id="concepto"><input id="nota" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="¿Qué fue?" aria-label="Concepto" value="${esc(m.nota || '')}"></form>`;
 
 function hojaMov(id) {
   const m = S.movs.find(x => x.id === id);
@@ -205,6 +214,16 @@ function hojaMov(id) {
   abrirHoja(ficha(m) + (m.tipo === 'interes' || m.tipo === 'inversion' ? '' : chips('clase', ops, APARTE.has(m.clase) ? 'fuera' : m.clase)) +
     (m.tipo === 'tarjeta' ? chips('cat', Object.entries(CATEGORIAS).filter(([k]) => k !== 'amigos'), m.categoria) : ''));
 }
+
+// Guarda el concepto al salir del campo o pulsar Intro. Cambia la ficha sin redibujarla, para no perder el toque siguiente.
+async function guardarNota() {
+  const m = S.movs.find(x => x.id === hoja.dataset.mov), nota = $('#nota').value.trim() || null;
+  if (!m || nota === (m.nota || null)) return;
+  await db.cambiar([m.id], { nota });
+  m.nota = nota; pintar();
+  if (hoja.dataset.mov === m.id && hoja.open) $('.ficha span').textContent = nombre(m);
+}
+hoja.addEventListener('change', e => { if (e.target.id === 'nota') intentar(guardarNota); });
 
 /* Importar */
 async function importar(f) {
@@ -236,11 +255,13 @@ const ACC = {
   periodo: v => { S.periodo = v; S.abierta = null; if (v === 'ano') S.ano = S.mes.slice(0, 4); pintar(); },
   lista: () => { S.lista = !S.lista; pintar(); },
   'ano-crece': v => { S.anoCrece = S.anoCrece === +v ? null : +v; pintarFuturo(cfgCrece()); },
-  tipo: v => { S.tipo = v; S.abierta = null; pintar(); },
+  todas: () => { S.todas = !S.todas; pintar(); },
+  tipo: v => { S.tipo = v; S.abierta = null; S.todas = false; pintar(); },
   movimientos: () => { S.busca = ''; S.irA = 'm-' + S.mes; location.hash = 'movimientos'; },
   async excepcion(v, b) {
     const m = S.movs.find(x => x.id === b.dataset.id), c = { clase: v === 'si' ? 'fuera' : 'dia', manual: true };
     await db.cambiar([m.id], c); Object.assign(m, c); pintar();
+    if (v === 'si') hojaMov(m.id);
   },
   async clase(v) {
     const m = S.movs.find(x => x.id === hoja.dataset.mov);
@@ -264,6 +285,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('submit', e => {
   e.preventDefault();
+  if (e.target.id === 'concepto') { $('#nota').blur(); hoja.close(); return; }
   const id = e.target.id, v = s => $(s).value.trim(), boton = e.submitter;
   if (boton) boton.disabled = true;
   intentar(async () => {

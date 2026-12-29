@@ -11,6 +11,7 @@ create table public.movimientos (
   manual boolean not null default false,
   orden integer not null default 0,
   tx_id text,
+  nota text check (char_length(nota) <= 80),
   creado timestamptz not null default now()
 );
 create index movimientos_user_fecha on public.movimientos (user_id, fecha desc);
