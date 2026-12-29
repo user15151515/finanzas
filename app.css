@@ -31,13 +31,7 @@ header .mes{display:flex;align-items:center;margin:0 auto 0 -12px}
 .monedas i{aspect-ratio:1;border-radius:50%;background:var(--soft)}.monedas i.si{background:var(--oro)}
 .limite{margin-bottom:18px}.limite p{display:flex;justify-content:space-between;font-size:14px;color:var(--mut);margin-top:6px}
 .tira{display:flex;gap:3px;height:14px;border-radius:7px;background:var(--soft);overflow:hidden}
-.tira i{background:var(--oro)}.tira i.pasada{background:var(--rojo)}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:20px}
-.cal b{font-weight:400;font-size:13px;color:var(--mut);text-align:center;padding-bottom:2px}
-.cal button{position:relative;height:42px;display:grid;place-items:center;font-size:15px}
-.cal button:disabled{cursor:default}.cal .futuro{color:var(--mut);opacity:.5}
-.cal span{position:relative}.cal i{position:absolute;inset:0;margin:auto;height:var(--t);aspect-ratio:1;border-radius:50%;background:var(--oro)}
-.cal i+span{color:#17181c}.cal .hoy span{font-weight:800;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+.tira i{background:var(--oro)}
 .dudas{display:flex;width:100%;justify-content:space-between;align-items:center;min-height:48px;padding:0 16px;margin-bottom:18px;border-radius:14px;background:var(--oro);color:#17181c;font-weight:600}
 .dudas svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 

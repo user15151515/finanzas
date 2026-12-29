@@ -51,24 +51,8 @@ const acciones = () => `<a class="ico" href="#ajustes" aria-label="Ajustes">${IC
 
 const monedas = (llenas, n) => `<div class="monedas" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < llenas ? 'si' : ''}"></i>`).join('')}</div>`;
 
-// Lo gastado sobre el límite. Al pasarse, el límite queda marcado y el resto va en rojo.
-function barraLimite(r) {
-  const tope = Math.max(r.limite, r.gastado), g = Math.max(0, r.gastado);
-  return `<div class="limite"><span class="tira"><i style="width:${Math.min(g, r.limite) / tope * 100}%"></i>${g > r.limite ? `<i class="pasada" style="width:${(g - r.limite) / tope * 100}%"></i>` : ''}</span><p><span>${eur(r.gastado)} gastados</span><span>de ${eur(r.limite, 0)}</span></p></div>`;
-}
-
-// Calendario: cuanto más grande el círculo, más se gastó ese día.
-function calendario(r) {
-  const [y, m] = r.mes.split('-').map(Number), total = new Date(y, m, 0).getDate(), hueco = (new Date(y, m - 1, 1).getDay() + 6) % 7;
-  const dias = {};
-  for (const x of r.movs) if (x.real === 'dia') dias[x.fecha] = (dias[x.fecha] || 0) - x.importe;
-  const max = Math.max(r.limite / 5, ...Object.values(dias));
-  return `<div class="cal"><b>L</b><b>M</b><b>X</b><b>J</b><b>V</b><b>S</b><b>D</b>${'<span></span>'.repeat(hueco)}${Array.from({ length: total }, (_, i) => {
-    const f = `${r.mes}-${String(i + 1).padStart(2, '0')}`, g = Math.max(0, dias[f] || 0);
-    const hay = r.movs.some(x => x.fecha === f), cl = f > hoy() ? 'futuro' : f === hoy() ? 'hoy' : '';
-    return `<button class="${cl}" data-a="dia" data-v="${f}" ${hay ? '' : 'disabled'} aria-label="${i + 1}, ${eur(g)}">${g > 0.005 ? `<i style="--t:${Math.round(45 + 55 * Math.sqrt(g / max))}%"></i>` : ''}<span>${i + 1}</span></button>`;
-  }).join('')}</div>`;
-}
+// Lo gastado sobre el límite. Al pasarse, la barra desaparece y queda solo la cifra.
+const barraLimite = r => (r.queda < 0 ? '' : `<div class="limite"><span class="tira"><i style="width:${Math.max(0, r.gastado) / r.limite * 100}%"></i></span><p><span>${eur(r.gastado)} gastados</span><span>de ${eur(r.limite, 0)}</span></p></div>`);
 const partes = n => { const [e, d] = eur(Math.abs(n)).split(','); return `${e}<small>,${d}</small>`; };
 
 const NEUTRAS = { fuera: 'excepcional', paga: 'paga', regalo: 'regalo', prestamo: 'préstamo', traspaso: 'traspaso', interes: '', inversion: 'inversión', duda: 'por aclarar' };
@@ -78,7 +62,7 @@ const bonito = s => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s.*(-
 function lista(movs) {
   let dia = '';
   return `<ul>${movs.map(m => {
-    const cab = m.fecha !== dia ? `<li class="dia" id="d-${m.fecha}">${fecha(m.fecha, { weekday: 'long', day: 'numeric' })}</li>` : '';
+    const cab = m.fecha !== dia ? `<li class="dia">${fecha(m.fecha, { weekday: 'long', day: 'numeric' })}</li>` : '';
     dia = m.fecha;
     return cab + fila(m);
   }).join('')}</ul>`;
@@ -99,7 +83,7 @@ function vMes() {
   const dudas = S.movs.filter(x => x.clase === 'duda').length;
   return `${cabMes()}<div class="par"><section>
     <div class="cifra"><div><span class="mut">${texto}</span><b class="${r.queda < 0 ? 'menos' : ''}">${partes(r.queda)}</b></div><dl>${datos}</dl></div>
-    ${barraLimite(r)}${calendario(r)}
+    ${barraLimite(r)}
     ${dudas ? `<button class="dudas" data-a="dudas"><span>${dudas} por aclarar</span>${ICO.der}</button>` : ''}
     </section><section>${r.movs.length ? lista(r.movs) : '<p class="mut">Sin movimientos</p>'}</section></div>`;
 }
@@ -241,7 +225,6 @@ const ACC = {
   subir: () => archivo.click(),
   cerrar: () => hoja.close(),
   'cerrar-ajustes': () => { location.hash = S.volver || 'mes'; },
-  dia: v => document.getElementById('d-' + v)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'center' }),
   mes: v => { const d = new Date(S.mes + '-15T12:00'); d.setMonth(d.getMonth() + +v); S.mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; S.abierta = null; pintar(); },
   ano: v => { S.ano = v; pintar(); },
   ir: v => { S.mes = v; location.hash = 'mes'; },
