@@ -1,7 +1,7 @@
-import * as db from './db.js?v=2026-12-29.11';
-import { leerArchivo } from './importar.js?v=2026-12-29.11';
-import { VERSION } from './version.js?v=2026-12-29.11';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios } from './calculo.js?v=2026-12-29.11';
+import * as db from './db.js?v=2026-12-29.12';
+import { leerArchivo } from './importar.js?v=2026-12-29.12';
+import { VERSION } from './version.js?v=2026-12-29.12';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios } from './calculo.js?v=2026-12-29.12';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -127,24 +127,24 @@ function vMeses() {
 
 const TONOS = ['var(--oro)', 'var(--ink)', '#e08a62', '#5f9280', '#8db2c7', '#b3a3d3', 'light-dark(#d3d3ce,#4a4b51)'];
 function trozos(cs) {
-  const l = cs.length > 7 ? [...cs.slice(0, 6), { id: 'resto', total: cs.slice(6).reduce((s, c) => s + c.total, 0) }] : cs, t = l.reduce((s, c) => s + c.total, 0);
+  const l = cs.length > 7 ? [...cs.slice(0, 6), { id: 'resto', total: cs.slice(6).reduce((s, c) => s + c.total, 0), movs: cs.slice(6).flatMap(c => c.movs) }] : cs, t = l.reduce((s, c) => s + c.total, 0);
   let ini = 0;
   return l.map((c, i) => { const p = c.total / t * 100, x = { ...c, p, ini, tono: TONOS[i], nombre: c.id === 'amigos' ? 'Transferencias' : CATEGORIAS[c.id] || 'El resto' }; ini += p; return x; });
 }
-function quesito(cs) {
-  const l = trozos(cs), sel = l.find(c => c.id === S.trozo) || l[0];
+function quesito(cs, total, listado) {
+  const l = trozos(cs), sel = l.find(c => c.id === S.trozo);
   S.queso = l;
   return `<div class="queso"><svg viewBox="0 0 100 100" role="img" aria-label="${l.map(c => `${c.nombre} ${Math.round(c.p)} %`).join(', ')}">${l.map(c =>
     `<circle cx="50" cy="50" r="39" pathLength="100" fill="none" stroke="${c.tono}" stroke-width="${c === sel ? 17 : 12}" stroke-dasharray="${Math.max(.3, c.p - (l.length > 1 ? .7 : 0))} 100" stroke-dashoffset="${-c.ini}"/>`).join('')}</svg>
-    <p><b>${Math.round(sel.p)} %</b><span>${sel.nombre}</span><span class="mut">${eur(sel.total, 0)}</span></p></div>`;
+    <p>${sel ? `<b>${Math.round(sel.p)} %</b><span>${sel.nombre}</span><span class="mut">${eur(sel.total, 0)}</span>` : `<b>${eur(total, 0)}</b>`}</p></div>${sel ? listado(sel.movs) : ''}`;
 }
 document.addEventListener('click', e => {
   const q = e.target.closest?.('.queso');
   if (!q || !Array.isArray(S.queso)) return;
   const c = q.getBoundingClientRect(), x = e.clientX - c.left - c.width / 2, y = e.clientY - c.top - c.height / 2;
-  if (Math.hypot(x, y) < c.width * .28) return;
   const p = ((Math.atan2(x, -y) / Math.PI * 50) + 100) % 100;
-  S.trozo = S.queso.find(t => p >= t.ini && p < t.ini + t.p)?.id; pintar();
+  const id = Math.hypot(x, y) < c.width * .28 ? null : S.queso.find(t => p >= t.ini && p < t.ini + t.p)?.id;
+  S.trozo = id === S.trozo ? null : id; S.sitio = null; pintar();
 });
 
 function vGastos() {
@@ -158,12 +158,13 @@ function vGastos() {
   const max = Math.max(1, ...cs.flatMap(c => [c.total, c.media]));
   const juntos = S.juntos ?? ano;
   const suelto = l => [...l].sort((a, b) => a.importe - b.importe).map(m => fila(m, true, true)).join('');
-  const abre = (id, movs) => (S.abierta !== id ? '' : `<ul class="suave">${movs.length > 1 ? `<li class="modo"><button data-a="juntar">${juntos ? 'Separar' : 'Agrupar'}</button></li>` : ''}${juntos ? agruparSitios(movs).map(g => (g.movs.length === 1 ? suelto(g.movs)
-    : `<li><button class="fila" data-a="sitio" data-v="${esc(g.id)}" aria-expanded="${S.sitio === g.id}"><span>${esc(bonito(g.id))}<em>×${g.movs.length}</em></span><span class="${g.total > 0 ? 'entra' : 'sale'}">${signo(g.total)}</span></button>${S.sitio === g.id ? `<ul class="sub">${suelto(g.movs)}</ul>` : ''}</li>`)).join('') : suelto(movs)}</ul>`);
+  const listado = movs => `<ul class="suave">${movs.length > 1 ? `<li class="modo"><button data-a="juntar">${juntos ? 'Separar' : 'Agrupar'}</button></li>` : ''}${juntos ? agruparSitios(movs).map(g => (g.movs.length === 1 ? suelto(g.movs)
+    : `<li><button class="fila" data-a="sitio" data-v="${esc(g.id)}" aria-expanded="${S.sitio === g.id}"><span>${esc(bonito(g.id))}<em>×${g.movs.length}</em></span><span class="${g.total > 0 ? 'entra' : 'sale'}">${signo(g.total)}</span></button>${S.sitio === g.id ? `<ul class="sub">${suelto(g.movs)}</ul>` : ''}</li>`)).join('') : suelto(movs)}</ul>`;
+  const abre = (id, movs) => (S.abierta === id ? listado(movs) : '');
   const cual = opciones('periodo', [['mes', 'Mes'], ['ano', 'Año']], S.periodo);
   return `${ano ? cabAno(cual) : cabMes(cual)}<section class="gastos">
     <div class="tres dosc conq">${[['cotidiano', 'Cotidiano', r.gastado], ['excepcional', 'Excepcional', r.excepciones.total]].map(([k, t, n]) => `<button data-a="tipo" data-v="${k}" aria-pressed="${k === S.tipo}"><span>${t}</span><b>${eur(n, 0)}</b></button>`).join('')}<button class="ico" data-a="queso" aria-label="${S.queso ? 'Ver barras' : 'Ver quesito'}">${S.queso ? ICO.barras : ICO.queso}</button></div>
-    ${S.queso && cs.length ? quesito(cs) : `${corta.map(c => `<button class="cat" data-a="abrir" data-v="${c.id}" aria-expanded="${S.abierta === c.id}"><div><span>${c.id === 'amigos' ? 'Transferencias' : CATEGORIAS[c.id] || c.id}</span><span>${eur(c.total, 0)}</span></div>
+    ${S.queso && cs.length ? quesito(cs, exc ? r.excepciones.total : r.gastado, listado) : `${corta.map(c => `<button class="cat" data-a="abrir" data-v="${c.id}" aria-expanded="${S.abierta === c.id}"><div><span>${c.id === 'amigos' ? 'Transferencias' : CATEGORIAS[c.id] || c.id}</span><span>${eur(c.total, 0)}</span></div>
       <span class="barra"><i style="width:${c.total / max * 100}%"></i>${c.media > 0 ? `<u style="left:${Math.min(99.5, c.media / max * 100)}%"></u>` : ''}</span></button>${abre(c.id, c.movs)}`).join('') || '<p class="mut">Sin gastos</p>'}
     ${cs.length > 5 ? `<button class="mas-cat" data-a="todas">${S.todas ? 'Ver menos' : `Ver ${cs.length - 5} más`}</button>` : ''}
     ${exc || !r.hormiga.length ? '' : `<button class="linea2 hormigas" data-a="abrir" data-v="hormiga" aria-expanded="${S.abierta === 'hormiga'}"><span>${r.hormiga.length} gastos hormiga</span><span>${eur(r.totalHormiga, 0)}${ICO.der}</span></button>${abre('hormiga', r.hormiga)}`}`}</section>`;
@@ -313,13 +314,13 @@ const ACC = {
   subir: () => archivo.click(),
   cerrar: () => hoja.close(),
   volver: () => { location.hash = S.volver || 'mes'; },
-  mes: v => { const d = new Date(S.mes + '-15T12:00'); d.setMonth(d.getMonth() + +v); S.mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; S.abierta = null; pintar(); },
-  ano: v => { S.ano = v; pintar(); },
+  mes: v => { const d = new Date(S.mes + '-15T12:00'); d.setMonth(d.getMonth() + +v); S.mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; S.abierta = S.trozo = null; pintar(); },
+  ano: v => { S.ano = v; S.trozo = null; pintar(); },
   ir: v => { S.mes = v; S.lista = S.conservar = true; location.hash = 'mes'; },
   abrir: v => { S.abierta = S.abierta === v ? null : v; S.sitio = null; pintar(); },
   mov: hojaMov,
   ver: v => { S.ver = v; pintar(); },
-  periodo: v => { S.periodo = v; S.juntos = S.sitio = null; S.abierta = null; if (v === 'ano') S.ano = S.mes.slice(0, 4); pintar(); },
+  periodo: v => { S.periodo = v; S.juntos = S.sitio = S.trozo = null; S.abierta = null; if (v === 'ano') S.ano = S.mes.slice(0, 4); pintar(); },
   'ver-mov': irAlMov,
   lista: () => { S.lista = !S.lista; pintar(); },
   'ano-crece': v => { S.anoCrece = S.anoCrece === +v ? null : +v; pintarFuturo(cfgCrece()); },
@@ -329,7 +330,7 @@ const ACC = {
   tramo: v => { S.tramo = v; pintar(); },
   media: () => { const c = { ...cfgCrece(), mensual: mediaMes() }; S.aj.crece = c; pintar(); return guardarAj({ crece: c }); },
   todas: () => { S.todas = !S.todas; pintar(); },
-  tipo: v => { S.tipo = v; S.abierta = null; S.todas = false; pintar(); },
+  tipo: v => { S.tipo = v; S.abierta = S.trozo = null; S.todas = false; pintar(); },
   movimientos: () => { S.busca = ''; S.irA = 'm-' + S.mes; location.hash = 'movimientos'; },
   async excepcion(v, b) {
     const m = S.movs.find(x => x.id === b.dataset.id), c = { clase: v === 'si' ? 'fuera' : 'dia', manual: true };
