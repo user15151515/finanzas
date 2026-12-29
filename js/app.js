@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.26';
-import { leerArchivo } from './importar.js?v=2026-12-29.26';
-import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.26';
-import { VERSION } from './version.js?v=2026-12-29.26';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.26';
+import * as db from './db.js?v=2026-12-29.27';
+import { leerArchivo } from './importar.js?v=2026-12-29.27';
+import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.27';
+import { VERSION } from './version.js?v=2026-12-29.27';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.27';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -244,11 +244,11 @@ function pintarFuturo(c) {
 }
 
 function vEntrada() {
-  return `<div class="entrada">${logo()}<h1>Finanzas</h1><form id="entrar"><label class="campo">Correo<input id="correo" type="email" autocomplete="username" required></label>
+  return `<div class="entrada">${logo()}<h1>Finances</h1><form id="entrar"><label class="campo">Correo<input id="correo" type="email" autocomplete="username" required></label>
     <label class="campo">Contraseña<input id="clave" type="password" autocomplete="current-password" minlength="8" required></label>
     <button class="boton">Entrar</button></form></div>`;
 }
-const vVacio = () => `<header><h1>Finanzas</h1></header><div class="vacio">${logo()}<p>Sube tu extracto de Trade Republic</p><button class="boton" data-a="subir">Elegir PDF o CSV</button></div>`;
+const vVacio = () => `<header><h1>Finances</h1></header><div class="vacio">${logo()}<p>Sube tu extracto de Trade Republic</p><button class="boton" data-a="subir">Elegir PDF o CSV</button></div>`;
 
 const diasPermiso = () => Math.floor((new Date(S.auto.hasta) - Date.now()) / 86400000);
 const tocaRenovar = () => S.auto?.conectado && diasPermiso() < 7;
