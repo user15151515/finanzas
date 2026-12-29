@@ -203,10 +203,11 @@ a.ico{color:inherit}header>.ico:last-child{margin-right:-10px}
 #af-busca{width:100%;min-height:42px;border:0;border-radius:12px;background:var(--soft);padding:0 14px;margin-bottom:6px}
 .af-fila{display:flex;justify-content:space-between;gap:14px;width:100%;min-height:38px;align-items:center;padding:0 12px;border-radius:10px;text-align:left}.af-fila:hover{background:var(--soft)}.af-fila[aria-current=true]{background:var(--soft);font-weight:600}
 .af-fila span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.af-fila span:last-child{flex:none}.af-fila em{font-style:normal;font-weight:400;font-size:13px;color:var(--mut);margin-left:7px}
-.af-fila.pend span:first-child::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--oro);margin-right:8px;vertical-align:2px}
 #af-lista .dia,#af-lista .cabmes{padding-left:12px}#af-lista .cabmes:first-child{padding-top:10px}#af-lista .cabmes{font-size:18px}
 .af-mas{min-height:40px;margin-bottom:16px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
 .af-otras{margin-top:30px;font-size:14px;color:var(--mut)}.af-otras h2{font-size:14px;font-weight:600;color:var(--ink)}.af-otras li button{display:flex;justify-content:space-between;gap:14px;width:100%;min-height:32px;align-items:center}
 
 .af-siempre{display:flex;align-items:center;gap:10px;min-height:32px;margin:-10px 0 18px;font-size:14px;color:var(--mut)}.af-siempre input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
 .af-der>p+.af-rep{margin-top:22px}
+.af-fila svg{width:18px;height:18px;flex:none;margin-left:-4px;fill:none;stroke:var(--verde);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}.af-fila svg.no{visibility:hidden}.af-fila span:first-child{flex:1}
+#af-lista .cabmes{display:flex;justify-content:space-between;align-items:baseline;padding-right:12px}#af-lista .cabmes b{font-weight:600}#af-lista .cabmes b::first-letter{text-transform:uppercase}#af-lista .cabmes span{font-size:14px;font-weight:400;color:var(--mut)}#af-lista .cabmes span.mas{color:var(--verde)}

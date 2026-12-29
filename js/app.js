@@ -1,8 +1,8 @@
-import * as db from './db.js?v=2026-12-29.24';
-import { leerArchivo } from './importar.js?v=2026-12-29.24';
-import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.24';
-import { VERSION } from './version.js?v=2026-12-29.24';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.24';
+import * as db from './db.js?v=2026-12-29.25';
+import { leerArchivo } from './importar.js?v=2026-12-29.25';
+import { tareas, candidatos, comprasDe, neto, comercio, otrasVeces, buscarBizum } from './afinar.js?v=2026-12-29.25';
+import { VERSION } from './version.js?v=2026-12-29.25';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos, juntar, efectivos, delAno, sitio } from './calculo.js?v=2026-12-29.25';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -275,29 +275,30 @@ function vAjustes() {
 }
 
 /* Modo afinar, en el ordenador: todos los movimientos a un lado y el elegido al otro */
-S.af = { id: null, filtro: 'todos', busca: '', q: '', abierto: false };
+S.af = { id: null, busca: '', q: '', abierto: false };
 const TECLAS = '1234567890';
-const REPASOS = ['nombre', 'clasificar', 'repartir', 'revisar'];
+const conTic = m => (m.revisado || []).includes('ok');
 const catsAfinar = () => Object.entries(CATEGORIAS);
 function afLista() {
   const af = S.af, num = porImporte(af.busca), q = norma(af.busca);
-  return S.movs.filter(m => (af.filtro === 'todos' || af.pend.has(m.id) || m.id === af.id) && (!q && !num || num?.(m) || q && (norma(m.concepto).includes(q) || norma(nombre(m)).includes(q))));
+  return S.movs.filter(m => !q && !num || num?.(m) || q && (norma(m.concepto).includes(q) || norma(nombre(m)).includes(q)));
 }
 function filasAfinar() {
   let mes = '', dia = '';
+  const cuenta = {};
+  for (const m of S.movs) { const c = cuenta[m.fecha.slice(0, 7)] ??= [0, 0]; c[1]++; if (conTic(m)) c[0]++; }
   return afLista().map(m => {
     let h = '';
-    if (m.fecha.slice(0, 7) !== mes) { mes = m.fecha.slice(0, 7); h += `<li class="cabmes">${nombreMes(mes)} ${mes.slice(0, 4)}</li>`; }
+    if (m.fecha.slice(0, 7) !== mes) { mes = m.fecha.slice(0, 7); h += `<li class="cabmes"><b>${nombreMes(mes)} ${mes.slice(0, 4)}</b><span class="${cuenta[mes][0] === cuenta[mes][1] ? 'mas' : ''}">${cuenta[mes].join(' de ')}</span></li>`; }
     if (m.fecha !== dia) { dia = m.fecha; h += `<li class="dia">${fecha(dia, { weekday: 'long', day: 'numeric' })}</li>`; }
-    return `${h}<li><button class="af-fila ${S.af.pend.has(m.id) ? 'pend' : ''}" data-a="af-ir" data-v="${m.id}" aria-current="${m.id === S.af.id}"><span>${esc(nombre(m))}${m.va_con ? `<em>${esc(deQue(m))}</em>` : ''}${m.afinar ? '<em>por afinar</em>' : ''}</span><span class="${m.importe > 0 ? 'entra' : ''}">${signo(m.importe)}</span></button></li>`;
+    return `${h}<li><button class="af-fila" data-a="af-ir" data-v="${m.id}" aria-current="${m.id === S.af.id}"><span>${esc(nombre(m))}${m.va_con ? `<em>${esc(deQue(m))}</em>` : ''}${m.afinar ? '<em>por afinar</em>' : ''}</span><span class="${m.importe > 0 ? 'entra' : ''}">${signo(m.importe)}</span><svg viewBox="0 0 24 24" ${conTic(m) ? 'role="img" aria-label="Revisado"' : 'class="no" aria-hidden="true"'}><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></li>`;
   }).join('') || '<li class="mut">Nada</li>';
 }
 function vAfinar() {
   const af = S.af, t = tareas(S.movs, primerMes(), S.aj.categorias);
   af.t = t;
-  af.pend = new Set(['marcado', ...REPASOS].flatMap(k => t[k].map(m => m.id)));
-  if (!afActual()) af.id = (S.movs.find(m => af.pend.has(m.id)) || S.movs[0]).id;
-  return `<header><h1>Movimientos</h1>${opciones('af-filtro', [['todos', 'Todos'], ['pend', `Pendientes ${af.pend.size || ''}`]], af.filtro)}${modoAfinar(true)}</header>
+  if (!afActual()) af.id = (S.movs.find(m => !conTic(m)) || S.movs[0]).id;
+  return `<header><h1>Movimientos</h1>${modoAfinar(true)}</header>
     <div class="afinar"><section class="af-izq"><input id="af-busca" type="search" placeholder="Nombre o importe" aria-label="Buscar movimiento" autocomplete="off" value="${esc(af.busca)}"><ul id="af-lista">${filasAfinar()}</ul></section>
     <section class="af-der">${fichaAfinar(afActual(), t)}</section></div>`;
 }
@@ -313,7 +314,7 @@ function fichaAfinar(m, t) {
     ${entra ? vieneDe(m) : ''}
     ${sale || compra ? `<div class="chips af-cats">${catsAfinar().map(([k, n], i) => `<button data-a="cat" data-v="${k}" aria-pressed="${k === (m.categoria || 'otros')}">${n}${TECLAS[i] ? `<kbd>${TECLAS[i]}</kbd>` : ''}</button>`).join('')}</div>` : ''}
     ${m.tipo === 'interes' || m.va_con ? '' : `<div class="chips af-clase">${[['dia', 'Cotidiano'], ['fuera', 'Excepcional'], ...(m.tipo === 'tarjeta' ? [] : [['prestamo', 'Préstamo'], ['traspaso', 'Entre mis cuentas']]), ...(m.importe === S.aj.paga ? [['paga', 'Paga']] : [])].map(([k, n]) => `<button data-a="af-clase" data-v="${k}" aria-pressed="${k === (m.clase === 'regalo' ? 'fuera' : m.clase)}">${n}</button>`).join('')}</div>`}
-    <div class="af-pie"><button class="boton" data-a="af-listo">Listo</button>${S.af.pend.has(m.id) ? '<button class="boton claro" data-a="af-nose">No lo sé</button>' : ''}</div>
+    <div class="af-pie"><button class="boton" data-a="af-listo">${conTic(m) ? 'Siguiente' : 'Confirmar'}</button>${conTic(m) ? '<button class="af-luego" data-a="af-sintic">Quitar el tic</button>' : ''}</div>
     ${otras.length || m.tipo === 'tarjeta' ? `<div class="af-otras">${otras.length ? `<h2>Otras veces</h2><ul>${otras.map(x => `<li><button data-a="af-ir" data-v="${x.id}"><span>${fecha(x.fecha, { day: 'numeric', month: 'short' })}${x.nota ? `, ${esc(x.nota)}` : x.categoria && x.categoria !== 'amigos' ? `, ${CATEGORIAS[x.categoria]}` : ''}</span><span>${signo(x.importe)}</span></button></li>`).join('')}</ul>` : ''}
     ${m.tipo === 'tarjeta' ? `<a class="af-google" href="https://www.google.com/search?q=${encodeURIComponent(sitio(m.concepto))}" target="_blank" rel="noopener noreferrer">Buscar en Google</a>` : ''}</div>` : ''}`;
 }
@@ -352,17 +353,22 @@ async function afIr(id) {
   app.querySelector('.af-fila[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
 }
 const afVecino = d => { const l = afLista(), i = l.findIndex(m => m.id === S.af.id); return l[i + d]?.id; };
-// Repasado: se quita de pendientes y pasa al siguiente de la lista.
-async function afListo(sabe) {
+// Enter confirma que todo está bien, pone el tic y salta al siguiente que no lo tiene.
+async function afListo() {
   const m = afActual(), af = S.af;
   if (!m || af.ocupado) return;
   af.ocupado = true;
   try {
     await afNota();
-    const sig = afVecino(1) || afVecino(-1) || m.id;
-    if (af.pend.has(m.id)) await afCambiar(m, { afinar: sabe ? false : !!m.afinar, revisado: [...new Set([...(m.revisado || []), ...REPASOS])] });
+    if (!conTic(m) || m.afinar) {
+      await afCambiar(m, { afinar: false, revisado: [...new Set([...(m.revisado || []), 'ok'])] });
+      // Los bizums unidos a una compra quedan revisados con ella.
+      for (const x of S.movs) if (x.va_con === m.id && !conTic(x)) await afCambiar(x, { revisado: [...(x.revisado || []), 'ok'] });
+    }
+    const l = afLista(), i = l.findIndex(x => x.id === m.id), sig = l.slice(i + 1).find(x => !conTic(x)) || l.find(x => !conTic(x));
+    if (!sig && !af.busca) avisar('Todo revisado');
     af.ocupado = false;
-    await afIr(sig);
+    await afIr((sig || m).id);
   } finally { af.ocupado = false; }
 }
 app.addEventListener('change', e => {
@@ -393,13 +399,13 @@ app.addEventListener('input', e => {
 document.addEventListener('keydown', e => {
   if (location.hash !== '#afinar' || hoja.open || e.metaKey || e.ctrlKey || e.altKey || !afActual()) return;
   const en = e.target;
-  if (en.id === 'af-nota') { if (e.key === 'Enter') { e.preventDefault(); intentar(() => afListo(true)); } else if (e.key === 'Escape') en.blur(); return; }
+  if (en.id === 'af-nota') { if (e.key === 'Enter') { e.preventDefault(); intentar(afListo); } else if (e.key === 'Escape') en.blur(); return; }
   if (en.matches('input:not([type=checkbox]),select')) return;
   const i = TECLAS.indexOf(e.key);
   if (i >= 0 && $('.af-cats')) return intentar(() => ACC.cat(catsAfinar()[i][0]));
   if (e.key === 'Enter' && en.closest('button:not(.af-fila),a')) return;
   const mover = d => { const id = afVecino(d); return id && afIr(id); };
-  const f = { Enter: () => afListo(true), n: () => S.af.pend.has(S.af.id) && afListo(false), ArrowDown: () => mover(1), ArrowUp: () => mover(-1) }[e.key];
+  const f = { Enter: afListo, ArrowDown: () => mover(1), ArrowUp: () => mover(-1) }[e.key];
   if (f) { e.preventDefault(); intentar(async () => f()); }
 });
 
@@ -598,10 +604,9 @@ const ACC = {
     avisar(S.auto.fallo || (n ? cuantos(n) : 'Nada nuevo'));
   },
   modo: () => { location.hash = location.hash === '#afinar' ? S.volver || 'mes' : 'afinar'; },
-  'af-filtro': async v => { await afNota(); S.af.filtro = v; if (v === 'pend' && !S.af.pend.has(S.af.id)) S.af.id = null; pintar(); $('#af-lista').scrollTop = 0; app.querySelector('.af-fila[aria-current=true]')?.scrollIntoView({ block: 'nearest' }); },
   'af-ir': afIr,
-  'af-listo': () => afListo(true),
-  'af-nose': () => afListo(false),
+  'af-listo': afListo,
+  'af-sintic': async () => { const m = afActual(); await afCambiar(m, { revisado: m.revisado.filter(x => x !== 'ok') }); pintar(); },
   'af-abrir': () => { S.af.abierto = true; pintar(); },
   async 'af-clase'(v) { await afCambiar(afActual(), { clase: v, manual: true }); pintar(); },
   async 'af-quitar'(v) { const m = afActual(), p = m.partes.filter((_, i) => i !== +v); await afCambiar(m, { partes: p.length ? p : null }); pintar(); },
