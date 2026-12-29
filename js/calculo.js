@@ -66,13 +66,16 @@ const suma = l => Math.round(l.reduce((s, m) => s + m.importe * 100, 0)) / 100;
 export function agrupar(movs) {
   const dia = movs.filter(m => m.clase === 'dia'), aparte = movs.filter(m => APARTE.has(m.clase));
   const hormiga = dia.filter(m => m.tipo === 'tarjeta' && m.importe < 0 && m.importe > -HORMIGA);
-  const cats = {};
-  for (const m of dia) (cats[m.categoria || 'otros'] ??= []).push(m);
+  const porCategoria = l => {
+    const cats = {};
+    for (const m of l) (cats[m.categoria || 'otros'] ??= []).push(m);
+    return Object.entries(cats).map(([id, x]) => ({ id, total: -suma(x) || 0, movs: x })).sort((a, b) => b.total - a.total);
+  };
   const gordos = aparte.filter(m => m.clase === 'fuera' && (m.importe < 0 || m.tipo === 'tarjeta'));
   return {
     movs, gastado: -suma(dia) || 0, movsAparte: aparte, aparte: suma(aparte), hormiga, totalHormiga: -suma(hormiga) || 0,
-    excepciones: { id: 'excepciones', total: -suma(gordos) || 0, movs: gordos },
-    categorias: Object.entries(cats).map(([id, l]) => ({ id, total: -suma(l) || 0, movs: l })).sort((a, b) => b.total - a.total),
+    excepciones: { total: -suma(gordos) || 0, categorias: porCategoria(gordos) },
+    categorias: porCategoria(dia),
   };
 }
 

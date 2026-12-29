@@ -46,7 +46,7 @@ h2{display:flex;justify-content:space-between;align-items:center;font-size:18px;
 .cat div{display:flex;justify-content:space-between;margin-bottom:6px}.cat div span:last-child{font-weight:600}
 .barra{display:block;position:relative;height:12px;border-radius:6px;background:var(--soft)}
 .barra i{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--ink)}
-.barra i.gris{background:var(--mut)}.barra i.alta{background:var(--rojo)}
+.barra i.alta{background:var(--rojo)}
 .barra u{position:absolute;top:-3px;bottom:-3px;width:3px;border-radius:2px;background:var(--oro);box-shadow:0 0 0 2px var(--bg)}
 .clave{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);font-weight:400}
 .clave::before{content:"";width:3px;height:14px;border-radius:2px;background:var(--oro)}
@@ -71,21 +71,25 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 #nueva b{font-weight:700}
 
 .ahora{max-width:460px;margin:auto;padding-top:14px}
-.ahora>.mut{font-size:18px}
+.bloque{display:block;width:100%}.bloque>span{display:block}.bloque>.de{display:flex}.bloque>.mut{font-size:17px}
+.rotulo{font-size:20px;font-weight:600}
+.segundo{margin-top:26px;padding-top:18px;border-top:1px solid var(--line)}.media{font-size:clamp(36px,11vw,46px);line-height:1.1;font-weight:700;letter-spacing:-.02em}
+.fuerte{display:flex;justify-content:space-between;align-items:baseline;margin-top:20px;padding:16px 0;border-block:1px solid var(--line);font-size:20px;font-weight:700}
+.orden{min-height:44px;font-size:14px;font-weight:400;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
 .cifra{font-size:clamp(72px,24vw,104px);line-height:.95;font-weight:700;letter-spacing:-.04em;white-space:nowrap;margin:2px 0 22px}
 .cifra small{font-size:.42em;letter-spacing:-.01em}
 .tira{display:block;height:16px;border-radius:8px;background:var(--soft);overflow:hidden;margin-bottom:8px}
 .tira i{display:block;height:100%;border-radius:8px;background:var(--oro)}
 .de{display:flex;justify-content:space-between;color:var(--mut);font-size:15px}
 .ahora dl{margin:26px 0 0}.ahora dl div{display:flex;justify-content:space-between;padding:5px 0}.ahora dt{color:var(--mut)}.ahora dd{margin:0;font-weight:500}
-.cuentas{margin:22px 0;border-top:1px solid var(--line)}.fuerte{font-size:19px;font-weight:700;border:0}.fuerte span:last-child{font-weight:700}
 .pregunta{margin-top:24px;padding:16px;border-radius:16px;background:var(--soft)}
 .pregunta>div:first-child{display:flex;justify-content:space-between;gap:12px;font-size:14px}.pregunta button b,.pregunta button span{display:block}.pregunta button b{font-size:17px;font-weight:600}
 .pregunta>p{margin:12px 0 10px;font-weight:500}.pregunta .claro{background:var(--bg)}
-.ahora .ancho{width:calc(100% - 66px)}.ahora{padding-bottom:64px}
+.ahora{padding-bottom:64px}
 .burbuja{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 72px);z-index:3;width:54px;height:54px;display:grid;place-items:center;border-radius:50%;background:var(--ink);color:var(--bg)}
+.burbuja{transition:transform .2s,opacity .2s}.burbuja.fuera{transform:translateY(20px);opacity:0;pointer-events:none}
 .burbuja svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
-.may::first-letter{text-transform:uppercase}.orden{max-width:640px}
+
 
 .buscar{display:grid;grid-template-columns:1fr auto;gap:8px;position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0 10px}
 .buscar input{height:46px;border:0;border-radius:12px;background:var(--soft);padding:0 14px;font-size:16px;width:100%;appearance:none;-webkit-appearance:none}
@@ -140,7 +144,7 @@ label.campo input{width:100%;min-height:48px;border:1px solid var(--line);border
 
 @media(min-width:860px){
   main{max-width:960px;padding:86px 32px 48px}
-  .ahora .ancho{width:100%}.burbuja{right:32px;bottom:32px}.buscar{top:57px}.cabmes{scroll-margin-top:120px}.meses{max-width:640px}.tres{max-width:640px}
+  .burbuja{right:32px;bottom:32px}.buscar{top:57px}.cabmes{scroll-margin-top:120px}.meses{max-width:640px}.tres{max-width:640px}
   nav{inset:0 0 auto;z-index:4;border-top:0;border-bottom:1px solid var(--line);justify-content:center;padding:0}
   nav a[aria-current]::before{top:8px}
   .par{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:start}

@@ -13,7 +13,7 @@ const fecha = (f, o) => new Date(f + 'T12:00').toLocaleDateString('es-ES', o);
 const nombreMes = (m, largo = 'long') => fecha(m + '-01', { month: largo }).replace('.', '');
 const DEFECTO = { paga: 200, limites: [{ desde: '2000-01', valor: 200 }], categorias: {}, titular: '' };
 
-const S = { movs: [], aj: { ...DEFECTO }, mes: hoy().slice(0, 7), ano: hoy().slice(0, 4), abierta: null, ver: 'dia', periodo: 'mes', lado: 'gastos', busca: '', irA: null };
+const S = { movs: [], aj: { ...DEFECTO }, mes: hoy().slice(0, 7), ano: hoy().slice(0, 4), abierta: null, ver: 'dia', periodo: 'mes', alReves: false, tipo: 'cotidiano', busca: '', irA: null };
 
 const ICO = {
   izq: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', der: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
@@ -62,7 +62,7 @@ const barraLimite = r => (r.queda < 0 ? '' : `<div class="limite"><span class="t
 const partes = n => { const [e, d] = eur(Math.abs(n)).split(','); return `${e}<small>,${d}</small>`; };
 
 const etiqueta = m => (m.tipo === 'interes' ? '' : APARTE.has(m.clase) ? 'excepcional' : { paga: 'paga', traspaso: 'entre mis cuentas', inversion: 'inversión' }[m.clase] || '');
-const fila = (m, conDia) => `<li><button class="fila ${m.clase === 'dia' ? '' : 'fueras'}" data-a="mov" data-v="${m.id}"><span>${esc(bonito(m.concepto))}${conDia === true ? `<em>${fecha(m.fecha, { day: 'numeric', month: 'short' })}</em>` : ''}${etiqueta(m) ? `<em>${etiqueta(m)}</em>` : ''}</span><span class="${m.clase === 'dia' && m.importe > 0 ? 'mas' : ''}">${m.importe > 0 ? '+' : ''}${eur(m.importe).replace('-', '')}</span></button></li>`;
+const fila = (m, conDia) => `<li><button class="fila ${m.clase === 'dia' ? '' : 'fueras'}" data-a="mov" data-v="${m.id}"><span>${esc(bonito(m.concepto))}${conDia === true ? `<em>${fecha(m.fecha, { day: 'numeric', month: 'short' })}</em>` : ''}${etiqueta(m) ? `<em>${etiqueta(m)}</em>` : ''}</span><span class="${m.clase === 'dia' && m.importe > 0 ? 'mas' : ''}">${conDia === true ? signo(m.importe) : (m.importe > 0 ? '+' : '') + eur(Math.abs(m.importe))}</span></button></li>`;
 const bonito = s => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s.*(-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : s);
 
 const opciones = (a, ops, sel) => `<div class="opciones">${ops.map(([k, t]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${k === sel}">${t}</button>`).join('')}</div>`;
@@ -75,28 +75,23 @@ function vMes() {
   if (esHoy && r.queda > 0) filas.push(faltan > 7 ? ['Por semana', eur(r.queda / faltan * 7, 0)] : ['Por día', eur(r.queda / faltan, 0)]);
   if (esHoy) filas.push(['Quedan', `${faltan} ${faltan === 1 ? 'día' : 'días'}`]);
   const pend = S.movs.filter(sugerida), p = pend[0];
-  return `${cabMes()}<section class="ahora"><p class="mut">${r.queda < 0 ? 'te has pasado' : esHoy ? 'te quedan' : 'te sobraron'}</p>
-    <p class="cifra ${r.queda < 0 ? 'menos' : ''}">${partes(r.queda)}</p>
-    ${r.queda < 0 ? '' : `<span class="tira"><i style="width:${Math.min(1, Math.max(0, r.gastado) / r.limite) * 100}%"></i></span>`}
-    <p class="de"><span>${eur(r.gastado)} gastados</span><span>de ${eur(r.limite, 0)}</span></p>
+  const abierto = (id, l) => (S.abierta === id ? `<ul class="dentro">${[...l].sort((a, b) => Math.abs(b.importe) - Math.abs(a.importe)).map(m => fila(m, true)).join('') || '<li class="mut">Nada este mes</li>'}</ul>` : '');
+  const todo = S.movs.filter(x => x.fecha.startsWith(S.mes) && x.clase !== 'traspaso' && x.clase !== 'inversion').sort((a, b) => (a.importe - b.importe) * (S.alReves ? -1 : 1));
+  return `${cabMes()}<section class="ahora">
+    <button class="bloque" data-a="abrir" data-v="cotidiano" aria-expanded="${S.abierta === 'cotidiano'}"><span class="rotulo">Cotidiano</span>
+      <span class="mut">${r.queda < 0 ? 'te has pasado' : esHoy ? 'te quedan' : 'te sobraron'}</span>
+      <span class="cifra ${r.queda < 0 ? 'menos' : ''}">${partes(r.queda)}</span>
+      ${r.queda < 0 ? '' : `<span class="tira"><i style="width:${Math.min(1, Math.max(0, r.gastado) / r.limite) * 100}%"></i></span>`}
+      <span class="de"><span>${eur(r.gastado)} gastados</span><span>de ${eur(r.limite, 0)}</span></span></button>
     ${filas.length ? `<dl>${filas.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>` : ''}
+    ${abierto('cotidiano', r.movs.filter(x => x.clase === 'dia'))}
     ${p ? `<div class="pregunta"><div><button data-a="mov" data-v="${p.id}"><b>${esc(bonito(p.concepto))}</b><span>${signo(p.importe)}, ${fecha(p.fecha, { day: 'numeric', month: 'short' })}</span></button>${pend.length > 1 ? `<span class="mut">1 de ${pend.length}</span>` : ''}</div>
-      <p>¿Es una excepción?</p><div class="dos"><button class="boton claro" data-a="excepcion" data-v="no" data-id="${p.id}">No, cuenta</button><button class="boton" data-a="excepcion" data-v="si" data-id="${p.id}">Sí</button></div></div>` : ''}
-    <div class="cuentas"><button class="fila" data-a="abrir" data-v="aparte" aria-expanded="${S.abierta === 'aparte'}"><span>Excepcional</span><span>${signo(r.aparte)}</span></button>
-    ${S.abierta === 'aparte' ? `<ul class="dentro">${r.movsAparte.map(m => fila(m)).join('') || '<li class="mut">Nada este mes</li>'}</ul>` : ''}
-    <div class="fila fuerte"><span>Total del mes</span><span class="${r.total < 0 ? 'menos' : 'mas'}">${signo(r.total)}</span></div></div>
-    <button class="boton claro ancho" data-a="desglose">Ver gastos e ingresos</button></section>
+      <p>¿Es excepcional?</p><div class="dos"><button class="boton claro" data-a="excepcion" data-v="no" data-id="${p.id}">No, cotidiano</button><button class="boton" data-a="excepcion" data-v="si" data-id="${p.id}">Sí</button></div></div>` : ''}
+    <button class="bloque segundo" data-a="abrir" data-v="aparte" aria-expanded="${S.abierta === 'aparte'}"><span class="rotulo">Excepcional</span><span class="media ${r.aparte < 0 ? 'menos' : r.aparte > 0 ? 'mas' : ''}">${signo(r.aparte)}</span></button>
+    ${abierto('aparte', r.movsAparte)}
+    <div class="fuerte"><span>Total del mes</span><span class="${r.total < 0 ? 'menos' : 'mas'}">${signo(r.total)}</span></div>
+    ${todo.length ? `<h2>Gastos e ingresos<button class="orden" data-a="girar">${S.alReves ? 'de más a menos' : 'de menos a más'}</button></h2><ul>${todo.map(m => fila(m, true)).join('')}</ul>` : ''}</section>
     <button class="burbuja" data-a="movimientos" aria-label="Todos los movimientos">${ICO.lista}</button>`;
-}
-
-// Todo lo que entró o salió en el mes, de mayor a menor. Mover dinero entre cuentas propias no es ninguna de las dos cosas.
-function vDesglose() {
-  const l = S.movs.filter(m => m.fecha.startsWith(S.mes) && m.clase !== 'traspaso' && m.clase !== 'inversion');
-  const de = k => l.filter(m => (k === 'gastos' ? m.importe < 0 : m.importe > 0)).sort((a, b) => Math.abs(b.importe) - Math.abs(a.importe));
-  const total = k => Math.abs(de(k).reduce((s, m) => s + m.importe, 0));
-  return `<header><h1 class="may">${nombreMes(S.mes)}</h1><button class="ico" data-a="volver" aria-label="Cerrar">${ICO.cerrar}</button></header>
-    <div class="tres dosc">${[['gastos', 'Gastos'], ['ingresos', 'Ingresos']].map(([k, t]) => `<button data-a="lado" data-v="${k}" aria-pressed="${k === S.lado}"><span>${t}</span><b>${eur(total(k))}</b></button>`).join('')}</div>
-    <ul class="orden">${de(S.lado).map(m => fila(m, true)).join('') || '<li class="mut">Nada este mes</li>'}</ul>`;
 }
 
 function vMovimientos() {
@@ -118,26 +113,25 @@ function vMeses() {
   const ms = mesesEntre(primerMes(), hoy().slice(0, 7)).filter(m => m.startsWith(S.ano)).map(m => resumen(S.movs, S.aj, m)).filter(r => r.movs.length);
   const suma = k => ms.reduce((s, r) => s + r[k], 0), k = S.ver;
   const abs = ms.map(r => Math.abs(r[k])).sort((a, b) => a - b), tope = Math.max(50, Math.min(abs.at(-1) || 0, (abs[Math.floor(abs.length / 2)] || 0) * 4));
-  return `${cabAno()}<div class="tres">${[['dia', 'Día a día'], ['aparte', 'Excepcional'], ['total', 'Total']].map(([id, t]) => `<button data-a="ver" data-v="${id}" aria-pressed="${id === k}"><span>${t}</span><b class="${suma(id) < 0 ? 'menos' : 'mas'}">${signo(suma(id), 0)}</b></button>`).join('')}</div>
+  return `${cabAno()}<div class="tres">${[['dia', 'Cotidiano'], ['aparte', 'Excepcional'], ['total', 'Total']].map(([id, t]) => `<button data-a="ver" data-v="${id}" aria-pressed="${id === k}"><span>${t}</span><b class="${suma(id) < 0 ? 'menos' : 'mas'}">${signo(suma(id), 0)}</b></button>`).join('')}</div>
     <ul class="meses">${ms.map(r => `<li><button data-a="ir" data-v="${r.mes}"><span>${nombreMes(r.mes, 'short')}</span><span class="eje"><i class="${r[k] < 0 ? 'p' : 'm'} ${Math.abs(r[k]) > tope ? 'corta' : ''}" style="width:${Math.min(1, Math.abs(r[k]) / tope) * 50}%"></i></span><span class="${r[k] < 0 ? 'menos' : 'mas'}">${signo(r[k], 0)}</span></button></li>`).join('')}</ul>`;
 }
 
 function vGastos() {
   const ano = S.periodo === 'ano';
   const r = ano ? agrupar(S.movs.filter(m => m.fecha.startsWith(S.ano) && m.fecha.slice(0, 7) >= primerMes())) : resumen(S.movs, S.aj, S.mes);
-  const antes = ano ? [] : mesesEntre(primerMes(), S.mes).filter(m => m < S.mes).slice(-6).map(m => resumen(S.movs, S.aj, m)).filter(x => x.movs.length);
+  const exc = S.tipo === 'excepcional', lista = exc ? r.excepciones.categorias : r.categorias;
+  const antes = ano || exc ? [] : mesesEntre(primerMes(), S.mes).filter(m => m < S.mes).slice(-6).map(m => resumen(S.movs, S.aj, m)).filter(x => x.movs.length);
   const media = id => (antes.length ? antes.reduce((s, x) => s + (x.categorias.find(c => c.id === id)?.total || 0), 0) / antes.length : 0);
-  const cs = r.categorias.filter(c => c.total > 0).map(c => ({ ...c, media: media(c.id) }));
-  const cobrado = r.categorias.find(c => c.id === 'amigos' && c.total < 0);
-  if (r.excepciones.total > 0) cs.push({ ...r.excepciones, media: 0 });
-  cs.sort((a, b) => b.total - a.total);
+  const cs = lista.filter(c => c.total > 0).map(c => ({ ...c, media: media(c.id) })), cobrado = lista.find(c => c.id === 'amigos' && c.total < 0);
   const max = Math.max(1, ...cs.flatMap(c => [c.total, c.media]));
-  const abre = (id, movs) => (S.abierta === id ? `<ul class="dentro">${movs.map(m => fila(m)).join('')}</ul>` : '');
-  return `${ano ? cabAno() : cabMes()}${opciones('periodo', [['mes', 'Mes'], ['ano', 'Año']], S.periodo)}<div class="par"><section><p class="total">${eur(r.gastado)}<small>en el día a día</small></p>
-    <button class="hormiga" data-a="abrir" data-v="hormiga" aria-expanded="${S.abierta === 'hormiga'}"><span>${r.hormiga.length} gastos hormiga</span><b>${eur(r.totalHormiga)}</b></button>${abre('hormiga', r.hormiga)}
+  const abre = (id, movs) => (S.abierta === id ? `<ul class="dentro">${[...movs].sort((a, b) => a.importe - b.importe).map(m => fila(m, true)).join('')}</ul>` : '');
+  return `${ano ? cabAno() : cabMes()}${opciones('periodo', [['mes', 'Mes'], ['ano', 'Año']], S.periodo)}<div class="par"><section>
+    <div class="tres dosc">${[['cotidiano', 'Cotidiano', r.gastado], ['excepcional', 'Excepcional', r.excepciones.total]].map(([k, t, n]) => `<button data-a="tipo" data-v="${k}" aria-pressed="${k === S.tipo}"><span>${t}</span><b>${eur(n)}</b></button>`).join('')}</div>
+    ${exc ? '' : `<button class="hormiga" data-a="abrir" data-v="hormiga" aria-expanded="${S.abierta === 'hormiga'}"><span>${r.hormiga.length} gastos hormiga</span><b>${eur(r.totalHormiga)}</b></button>${abre('hormiga', r.hormiga)}`}
     ${cobrado ? `<button class="fila" data-a="abrir" data-v="amigos"><span>Bizums<em>recibido menos enviado</em></span><span class="mas">${signo(-cobrado.total)}</span></button>${abre('amigos', cobrado.movs)}` : ''}</section>
-    <section>${antes.length && cs.length ? '<p class="clave">tu media</p>' : ''}${cs.map(c => `<button class="cat" data-a="abrir" data-v="${c.id}" aria-expanded="${S.abierta === c.id}"><div><span>${CATEGORIAS[c.id] || 'Excepciones'}</span><span>${eur(c.total)}</span></div>
-      <span class="barra"><i class="${c.id === 'excepciones' ? 'gris' : c.media && c.total > c.media * 1.25 ? 'alta' : ''}" style="width:${c.total / max * 100}%"></i>${c.media > 0 ? `<u style="left:calc(${c.media / max * 100}% - 3px)"></u>` : ''}</span></button>${abre(c.id, c.movs)}`).join('') || '<p class="mut">Sin gastos</p>'}</section></div>`;
+    <section>${antes.length && cs.length ? '<p class="clave">tu media</p>' : ''}${cs.map(c => `<button class="cat" data-a="abrir" data-v="${c.id}" aria-expanded="${S.abierta === c.id}"><div><span>${CATEGORIAS[c.id] || c.id}</span><span>${eur(c.total)}</span></div>
+      <span class="barra"><i class="${c.media && c.total > c.media * 1.25 ? 'alta' : ''}" style="width:${c.total / max * 100}%"></i>${c.media > 0 ? `<u style="left:calc(${c.media / max * 100}% - 3px)"></u>` : ''}</span></button>${abre(c.id, c.movs)}`).join('') || '<p class="mut">Sin gastos</p>'}</section></div>`;
 }
 
 const cfgCrece = () => ({ capital: Math.max(0, Math.round(S.movs.reduce((s, m) => s + m.importe, 0))), mensual: 50, interes: 2.75, anos: 10, neto: true, ...S.aj.crece });
@@ -170,8 +164,8 @@ function vAjustes() {
     <button class="linea" data-a="salir">Cerrar sesión</button><p class="mut centro">versión ${VERSION}</p></div>`;
 }
 
-const SUELTAS = ['ajustes', 'movimientos', 'desglose'];
-const VISTAS = { ajustes: vAjustes, movimientos: vMovimientos, desglose: vDesglose, mes: vMes, meses: vMeses, gastos: vGastos, crece: vCrece };
+const SUELTAS = ['ajustes', 'movimientos'];
+const VISTAS = { ajustes: vAjustes, movimientos: vMovimientos, mes: vMes, meses: vMeses, gastos: vGastos, crece: vCrece };
 let vistaPrevia;
 function pintar() {
   const v = VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : 'mes';
@@ -205,7 +199,7 @@ function hojaMov(id) {
   const m = S.movs.find(x => x.id === id);
   if (!m) return;
   hoja.dataset.mov = id;
-  const ops = [['dia', 'Cuenta'], ['fuera', 'Excepción']];
+  const ops = [['dia', 'Cotidiano'], ['fuera', 'Excepcional']];
   if (m.tipo === 'transferencia') ops.push(['traspaso', 'Entre mis cuentas']);
   if (m.importe === S.aj.paga) ops.push(['paga', 'Paga']);
   abrirHoja(ficha(m) + (m.tipo === 'interes' || m.tipo === 'inversion' ? '' : chips('clase', ops, APARTE.has(m.clase) ? 'fuera' : m.clase)) +
@@ -240,8 +234,8 @@ const ACC = {
   mov: hojaMov,
   ver: v => { S.ver = v; pintar(); },
   periodo: v => { S.periodo = v; S.abierta = null; if (v === 'ano') S.ano = S.mes.slice(0, 4); pintar(); },
-  desglose: () => { S.lado = 'gastos'; location.hash = 'desglose'; },
-  lado: v => { S.lado = v; pintar(); },
+  girar: () => { S.alReves = !S.alReves; pintar(); },
+  tipo: v => { S.tipo = v; S.abierta = null; pintar(); },
   movimientos: () => { S.busca = ''; S.irA = 'm-' + S.mes; location.hash = 'movimientos'; },
   async excepcion(v, b) {
     const m = S.movs.find(x => x.id === b.dataset.id), c = { clase: v === 'si' ? 'fuera' : 'dia', manual: true };
@@ -317,12 +311,20 @@ document.addEventListener('input', e => {
   $('#futuro').innerHTML = futuro(c); $('.torre').scrollLeft = x;
   clearTimeout(relojCrece); relojCrece = setTimeout(() => intentar(() => guardarAj({ crece: c })), 800);
 });
-// Pulsar Mes estando ya en Mes lleva al mes actual.
+// Pulsar Mes o Gastos estando ya ahí lleva al mes actual.
 nav.addEventListener('click', e => {
-  if (e.target.hash !== '#mes' || vistaPrevia !== 'mes') return;
+  const v = e.target.hash?.slice(1);
+  if (v !== vistaPrevia || v !== 'mes' && v !== 'gastos') return;
   e.preventDefault();
-  S.mes = hoy().slice(0, 7); S.abierta = null; pintar(); scrollTo({ top: 0 });
+  S.mes = hoy().slice(0, 7); S.periodo = 'mes'; S.abierta = null; pintar(); scrollTo({ top: 0 });
 });
+// La burbuja se aparta al bajar, para no tapar importes, y vuelve al subir.
+let yPrevio = 0;
+addEventListener('scroll', () => {
+  if (Math.abs(scrollY - yPrevio) < 6) return;
+  $('.burbuja')?.classList.toggle('fuera', scrollY > yPrevio && scrollY > 20);
+  yPrevio = scrollY;
+}, { passive: true });
 addEventListener('hashchange', () => { S.abierta = null; pintar(); });
 
 /* Sin zoom al pellizcar ni al tocar dos veces */
