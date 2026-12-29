@@ -165,3 +165,18 @@ export function agruparSitios(movs) {
   for (const m of movs) { const k = sitio(m.concepto); g.has(k) ? g.get(k).push(m) : g.set(k, [m]); }
   return [...g].map(([id, l]) => ({ id, movs: l, total: l.reduce((s, m) => s + m.importe, 0) })).sort((a, b) => a.total - b.total);
 }
+
+// Recta que mejor se ajusta a la evolución. "mes" es lo que sube o baja en un mes medio.
+export function tendencia(l) {
+  const n = l.length, mx = (n - 1) / 2, my = l.reduce((s, p) => s + p.valor, 0) / n;
+  let a = 0, b = 0;
+  l.forEach((p, i) => { a += (i - mx) * (p.valor - my); b += (i - mx) ** 2; });
+  const k = b ? a / b : 0;
+  return { ini: my - k * mx, fin: my + k * mx, mes: k * 30.44 };
+}
+
+// Los días que más movieron el dinero: tres subidas y dos bajadas, en orden.
+export function momentos(l) {
+  const c = l.slice(1).map((p, j) => ({ i: j + 1, fecha: p.fecha, cambio: p.valor - l[j].valor })).sort((a, b) => b.cambio - a.cambio);
+  return [...c.slice(0, 3).filter(x => x.cambio > 0), ...c.slice(-2).filter(x => x.cambio < 0)].sort((a, b) => a.i - b.i);
+}

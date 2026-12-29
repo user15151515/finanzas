@@ -1,7 +1,7 @@
-import * as db from './db.js?v=2026-12-29.12';
-import { leerArchivo } from './importar.js?v=2026-12-29.12';
-import { VERSION } from './version.js?v=2026-12-29.12';
-import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios } from './calculo.js?v=2026-12-29.12';
+import * as db from './db.js?v=2026-12-29.13';
+import { leerArchivo } from './importar.js?v=2026-12-29.13';
+import { VERSION } from './version.js?v=2026-12-29.13';
+import { CATEGORIAS, APARTE, norma, categoriaDe, claseDe, sugerida, agrupar, resumen, mesesEntre, crecer, separarNuevos, limiteDe, evolucion, mediaGuardada, agruparSitios, tendencia, momentos } from './calculo.js?v=2026-12-29.13';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), hoja = $('#hoja'), archivo = $('#archivo');
@@ -65,7 +65,7 @@ const partes = n => { const [e, d] = eur(Math.abs(n)).split(','); return `${e}<s
 // El concepto que ella escribe manda sobre el nombre del banco.
 const nombre = m => m.nota || bonito(m.concepto);
 const etiqueta = m => (m.tipo === 'interes' ? '' : m.clase === 'prestamo' ? 'préstamo' : APARTE.has(m.clase) ? 'excepcional' : { paga: 'paga', traspaso: 'entre mis cuentas', inversion: 'inversión' }[m.clase] || '');
-const fila = (m, conDia, sinEtiqueta) => `<li><button class="fila ${m.clase === 'dia' ? '' : 'fueras'}" data-a="mov" data-v="${m.id}"><span>${esc(nombre(m))}${conDia === true ? `<em>${fecha(m.fecha, { day: 'numeric', month: 'short' })}</em>` : ''}${!sinEtiqueta && etiqueta(m) ? `<em>${etiqueta(m)}</em>` : ''}</span><span class="${conDia === true ? (m.importe > 0 ? 'entra' : 'sale') : m.clase === 'dia' && m.importe > 0 ? 'mas' : ''}">${conDia === true ? signo(m.importe) : (m.importe > 0 ? '+' : '') + eur(Math.abs(m.importe))}</span></button></li>`;
+const fila = (m, conDia, sinEtiqueta) => `<li><button class="fila ${m.clase === 'dia' ? '' : 'fueras'}" data-a="mov" data-v="${m.id}"><span>${esc(nombre(m))}${conDia === true ? `<em>${fecha(m.fecha, { day: 'numeric', month: 'short' })}</em>` : ''}${!sinEtiqueta && etiqueta(m) ? `<em>${etiqueta(m)}</em>` : ''}</span><span class="${conDia ? (m.importe > 0 ? 'entra' : 'sale') : m.clase === 'dia' && m.importe > 0 ? 'mas' : ''}">${conDia ? signo(m.importe) : (m.importe > 0 ? '+' : '') + eur(Math.abs(m.importe))}</span></button></li>`;
 const bonito = s => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s.*(-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : s);
 
 const opciones = (a, ops, sel) => `<div class="opciones">${ops.map(([k, t]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${k === sel}">${t}</button>`).join('')}</div>`;
@@ -180,22 +180,32 @@ function vHastaHoy() {
   const X = i => i / Math.max(1, l.length - 1) * 100, Y = v => (max - v) / (max - min) * 100;
   const d = l.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(2)} ${Y(p.valor).toFixed(2)}`).join('');
   const meses = l.map((p, i) => [p, i]).filter(([p]) => p.fecha.endsWith('-01')), salto = Math.ceil(meses.length / 12);
-  S.linea = { l, X, Y };
+  const t = tendencia(l);
+  S.linea = { l, X, Y, t };
   return `<div class="pasado"><p class="total" id="p-total"></p><p class="solo" id="p-solo"></p>
-    <div class="linea-dinero" id="linea"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}L100 100L0 100Z" class="fondo"/><path d="${d}" class="trazo"/></svg><i id="punto"></i></div>
-    <div class="meses-eje" aria-hidden="true">${meses.filter((_, i) => i % salto === 0).map(([p, i]) => `<span style="left:${X(i)}%">${nombreMes(p.fecha.slice(0, 7), 'short').slice(0, 3)}</span>`).join('')}</div></div>`;
+    <div class="linea-dinero" id="linea"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}L100 100L0 100Z" class="fondo"/><path d="M0 ${Y(t.ini)}L100 ${Y(t.fin)}" class="tend"/><path d="${d}" class="trazo"/></svg><i id="punto"></i></div>
+    <div class="meses-eje" aria-hidden="true">${meses.filter((_, i) => i % salto === 0).map(([p, i]) => `<span style="left:${X(i)}%">${nombreMes(p.fecha.slice(0, 7), 'short').slice(0, 3)}</span>`).join('')}</div><div id="debajo"></div></div>`;
 }
-function marcarDia(i) {
+const delDia = f => S.movs.filter(m => m.fecha === f && m.clase !== 'traspaso' && m.clase !== 'inversion').sort((a, b) => Math.abs(b.importe) - Math.abs(a.importe));
+function resumenLinea() {
+  const { l, t } = S.linea, ano = hoy().slice(0, 4);
+  const interes = S.movs.filter(m => m.clase === 'interes' && m.fecha.startsWith(ano)).reduce((s, m) => s + m.importe, 0);
+  return `<ul class="suave momentos">${momentos(l).map(x => `<li><button class="fila" data-a="momento" data-v="${x.i}"><span>${esc([...new Set(delDia(x.fecha).filter(m => m.importe * x.cambio > 0).slice(0, 2).map(nombre))].join(' y '))}<em>${fecha(x.fecha, { day: 'numeric', month: 'short' })}</em></span><span class="${x.cambio > 0 ? 'entra' : 'sale'}">${signo(x.cambio, 0)}</span></button></li>`).join('')}</ul>
+    <p class="linea2"><span>Tendencia</span><span>${signo(t.mes, 0)} al mes</span></p><p class="linea2"><span>Intereses en ${ano}</span><span>${signo(interes, 0)}</span></p>`;
+}
+function marcarDia(i, tocado = false) {
   const { l, X, Y } = S.linea, p = l[i], ano = p.fecha.slice(0, 4), ini = l.findLast(x => x.fecha < ano + '-01-01') || l[0], c = p.valor - ini.valor;
   $('#p-total').innerHTML = `${eur(p.valor, 0)}<small>${i === l.length - 1 ? 'hoy' : fecha(p.fecha, { day: 'numeric', month: 'short', year: 'numeric' })}</small>`;
   $('#p-solo').textContent = `${signo(c, 0)} desde que empezó ${ano}`;
+  const h = tocado ? `<div class="undia"><b>${fecha(p.fecha, { weekday: 'long', day: 'numeric', month: 'long' })}</b><button class="ico" data-a="linea-hoy" aria-label="Cerrar">${ICO.cerrar}</button></div><ul class="suave">${delDia(p.fecha).map(m => fila(m, 'suave')).join('') || '<li class="mut">Sin movimientos</li>'}</ul>` : resumenLinea();
+  if ($('#debajo').dataset.v !== String(tocado && i)) { $('#debajo').innerHTML = h; $('#debajo').dataset.v = tocado && i; }
   Object.assign($('#punto').style, { left: X(i) + '%', top: Y(p.valor) + '%' });
 }
 for (const t of ['pointerdown', 'pointermove']) document.addEventListener(t, e => {
   const q = e.target.closest?.('#linea');
   if (!q || (t === 'pointermove' && e.pointerType === 'mouse' && !e.buttons)) return;
   const c = q.getBoundingClientRect(), n = S.linea.l.length - 1;
-  marcarDia(Math.round(Math.min(1, Math.max(0, (e.clientX - c.left) / c.width)) * n));
+  marcarDia(Math.round(Math.min(1, Math.max(0, (e.clientX - c.left) / c.width)) * n), true);
 });
 
 function vCrece() {
@@ -327,6 +337,8 @@ const ACC = {
   queso: () => { S.queso = !S.queso; S.trozo = null; pintar(); },
   juntar: () => { S.juntos = !(S.juntos ?? S.periodo === 'ano'); S.sitio = null; pintar(); },
   sitio: v => { S.sitio = S.sitio === v ? null : v; pintar(); },
+  momento: v => marcarDia(+v, true),
+  'linea-hoy': () => marcarDia(S.linea.l.length - 1),
   tramo: v => { S.tramo = v; pintar(); },
   media: () => { const c = { ...cfgCrece(), mensual: mediaMes() }; S.aj.crece = c; pintar(); return guardarAj({ crece: c }); },
   todas: () => { S.todas = !S.todas; pintar(); },

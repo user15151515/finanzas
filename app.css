@@ -119,7 +119,8 @@ header .opciones{margin-right:2px}.opciones{display:flex;padding:2px;border-radi
 .modo{text-align:right}.modo button{min-height:36px;font-size:14px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}.sub{padding-left:16px}
 .media-btn{min-height:36px;margin-top:-6px;font-size:14px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}.media-btn:disabled{text-decoration:none;cursor:default}
 .linea-dinero{position:relative;height:260px;margin-top:14px;touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none}.linea-dinero svg{width:100%;height:100%;display:block;overflow:visible}
-.trazo{fill:none;stroke:var(--ink);stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}.fondo{fill:var(--oro);opacity:.22}
+.trazo{fill:none;stroke:var(--ink);stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}.tend{fill:none;stroke:var(--mut);stroke-width:1.5;stroke-dasharray:5 5;vector-effect:non-scaling-stroke}.momentos{padding:18px 0 14px}.undia{display:flex;justify-content:space-between;align-items:center;margin:14px -10px 0 0}.undia b{font-weight:600}.undia b::first-letter{text-transform:uppercase}.undia b{display:block}
+.fondo{fill:var(--oro);opacity:.22}
 #punto{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--oro);border:3px solid var(--ink);pointer-events:none}
 .meses-eje{position:relative;height:24px;font-size:13px;color:var(--mut);margin-top:6px}.meses-eje span{position:absolute}
 
